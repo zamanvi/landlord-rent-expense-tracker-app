@@ -6,7 +6,8 @@ import 'inspection_run_screen.dart';
 import 'templates_screen.dart';
 
 class NewInspectionScreen extends StatefulWidget {
-  const NewInspectionScreen({super.key});
+  final String propertyId;
+  const NewInspectionScreen({super.key, this.propertyId = ''});
 
   @override
   State<NewInspectionScreen> createState() => _NewInspectionScreenState();
@@ -37,6 +38,7 @@ class _NewInspectionScreenState extends State<NewInspectionScreen> {
     final inspection = Inspection(
       id: const Uuid().v4(),
       templateName: _selected!.name,
+      propertyId: widget.propertyId,
       clientName: _clientController.text.trim(),
       propertyAddress: _addressController.text.trim(),
       date: DateTime.now(),

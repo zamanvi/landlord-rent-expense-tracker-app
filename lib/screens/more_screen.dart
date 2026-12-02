@@ -1,0 +1,319 @@
+import 'package:flutter/material.dart';
+import '../main.dart';
+import '../services/storage_service.dart';
+import 'home_screen.dart';
+import 'templates_screen.dart';
+import 'branding_settings_screen.dart';
+
+class MoreScreen extends StatelessWidget {
+  const MoreScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isPro = StorageService.isPro;
+    return Scaffold(
+      appBar: AppBar(title: const Text('More')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // ── Pro Banner ────────────────────────
+          if (!isPro) _buildProBanner(context),
+          const SizedBox(height: 8),
+
+          // ── Inspections ───────────────────────
+          _sectionHeader('Inspections'),
+          _menuItem(
+            context,
+            icon: Icons.checklist_rounded,
+            iconColor: kPrimary,
+            title: 'All Inspections',
+            subtitle: 'View & manage inspection reports',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const _AllInspectionsScreen()),
+            ),
+          ),
+          _menuItem(
+            context,
+            icon: Icons.list_alt_rounded,
+            iconColor: kPrimary,
+            title: 'Checklist Templates',
+            subtitle: 'Create & edit inspection checklists',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TemplatesScreen()),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+          // ── Settings ─────────────────────────
+          _sectionHeader('Settings'),
+          _menuItem(
+            context,
+            icon: Icons.business_outlined,
+            iconColor: const Color(0xFF7C3AED),
+            title: 'Company Branding',
+            subtitle: 'Logo, contact info & PDF terms',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const BrandingSettingsScreen()),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+          // ── About ─────────────────────────────
+          _sectionHeader('About'),
+          _menuItem(
+            context,
+            icon: Icons.info_outline_rounded,
+            iconColor: Colors.grey.shade600,
+            title: 'App Version',
+            subtitle: 'v2.0.0 — Landlord: Rent & Expense Log',
+            onTap: null,
+          ),
+          _menuItem(
+            context,
+            icon: Icons.privacy_tip_outlined,
+            iconColor: Colors.grey.shade600,
+            title: 'Privacy Policy',
+            subtitle: 'How we handle your data',
+            onTap: () {},
+          ),
+          _menuItem(
+            context,
+            icon: Icons.gavel_outlined,
+            iconColor: Colors.grey.shade600,
+            title: 'Terms of Service',
+            subtitle: 'Terms & conditions',
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProBanner(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [kPrimary, Color(0xFF0D9488)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Upgrade to Pro',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Unlimited properties, full history\n& IRS Schedule E export',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: Colors.white70,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kAmber,
+              foregroundColor: Colors.white,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+              textStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13),
+            ),
+            onPressed: () {},
+            child: const Text('\$5.99/mo'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 6),
+        child: Text(
+          title.toUpperCase(),
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+            letterSpacing: 0.8,
+            color: Color(0xFF9CA3AF),
+          ),
+        ),
+      );
+
+  Widget _menuItem(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required VoidCallback? onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: ListTile(
+        leading: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: iconColor.withAlpha(20),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+              fontFamily: 'Inter',
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: Color(0xFF111827)),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              color: Color(0xFF6B7280)),
+        ),
+        trailing: onTap != null
+            ? const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF))
+            : null,
+        onTap: onTap,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// All Inspections (পুরানো home screen-এর inspection list)
+// ─────────────────────────────────────────────
+class _AllInspectionsScreen extends StatefulWidget {
+  const _AllInspectionsScreen();
+
+  @override
+  State<_AllInspectionsScreen> createState() => _AllInspectionsScreenState();
+}
+
+class _AllInspectionsScreenState extends State<_AllInspectionsScreen>
+    with RouteAware {
+  List<dynamic> _inspections = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.subscribe(this, ModalRoute.of(context) as PageRoute);
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() => _refresh();
+
+  void _refresh() =>
+      setState(() => _inspections = StorageService.getInspections());
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('All Inspections')),
+      body: _inspections.isEmpty
+          ? const Center(
+              child: Text(
+                'No inspections yet.\nStart one from a Property.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    color: Color(0xFF9CA3AF),
+                    height: 1.6),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _inspections.length,
+              itemBuilder: (_, i) {
+                final ins = _inspections[i] as dynamic;
+                return Dismissible(
+                  key: Key(ins.id),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.delete, color: Colors.white),
+                  ),
+                  confirmDismiss: (_) async => true,
+                  onDismissed: (_) async {
+                    await StorageService.deleteInspection(ins.id);
+                    _refresh();
+                  },
+                  child: Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.checklist_rounded,
+                          color: kPrimary),
+                      title: Text(
+                        ins.propertyAddress,
+                        style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14),
+                      ),
+                      subtitle: Text(
+                        '${ins.templateName} · ${ins.date.year}-${ins.date.month.toString().padLeft(2, '0')}-${ins.date.day.toString().padLeft(2, '0')}',
+                        style: const TextStyle(
+                            fontFamily: 'Inter', fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right,
+                          color: Color(0xFF9CA3AF)),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}

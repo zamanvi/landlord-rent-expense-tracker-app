@@ -1,50 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'services/storage_service.dart';
 import 'screens/home_screen.dart';
+import 'screens/properties_screen.dart';
+import 'screens/payments_screen.dart';
+import 'screens/more_screen.dart';
+
+// Deep Teal + Amber — brand colors
+const kPrimary = Color(0xFF0F766E);
+const kAmber   = Color(0xFFF59E0B);
+const kBg      = Color(0xFFF6F7F9);
 
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await StorageService.init();
-  runApp(const InspectionApp());
+  runApp(const LandlordApp());
 }
 
-class InspectionApp extends StatelessWidget {
-  const InspectionApp({super.key});
+class LandlordApp extends StatelessWidget {
+  const LandlordApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF2E5266);
-    final colorScheme = ColorScheme.fromSeed(seedColor: seed);
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: kPrimary,
+      primary: kPrimary,
+      brightness: Brightness.light,
+    );
 
     return MaterialApp(
-      title: 'Move In Move Out Inspection',
+      title: 'Landlord: Rent & Expense Log',
       debugShowCheckedModeBanner: false,
       navigatorObservers: [routeObserver],
       theme: ThemeData(
         colorScheme: colorScheme,
         useMaterial3: true,
         fontFamily: 'Inter',
-        scaffoldBackgroundColor: const Color(0xFFF6F7F9),
+        scaffoldBackgroundColor: kBg,
         textTheme: const TextTheme(
           headlineSmall: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, height: 1.25),
-          titleLarge: TextStyle(fontWeight: FontWeight.w600, fontSize: 20, height: 1.3),
-          titleMedium: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, height: 1.3),
-          bodyLarge: TextStyle(fontWeight: FontWeight.w400, fontSize: 16, height: 1.4),
-          bodyMedium: TextStyle(fontWeight: FontWeight.w400, fontSize: 14, height: 1.4),
-          bodySmall: TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.35),
-          labelLarge: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          titleLarge:    TextStyle(fontWeight: FontWeight.w600, fontSize: 20, height: 1.3),
+          titleMedium:   TextStyle(fontWeight: FontWeight.w600, fontSize: 16, height: 1.3),
+          bodyLarge:     TextStyle(fontWeight: FontWeight.w400, fontSize: 16, height: 1.4),
+          bodyMedium:    TextStyle(fontWeight: FontWeight.w400, fontSize: 14, height: 1.4),
+          bodySmall:     TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.35),
+          labelLarge:    TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
         appBarTheme: AppBarTheme(
           centerTitle: false,
           elevation: 0,
           scrolledUnderElevation: 1,
-          titleTextStyle: TextStyle(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF111827),
+          titleTextStyle: const TextStyle(
             fontFamily: 'Inter',
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 20,
-            color: colorScheme.onSurface,
+            color: Color(0xFF111827),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
@@ -61,7 +76,7 @@ class InspectionApp extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colorScheme.primary, width: 1.6),
+            borderSide: const BorderSide(color: kPrimary, width: 1.6),
           ),
           hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
           labelStyle: TextStyle(color: Colors.grey.shade700, fontSize: 14),
@@ -77,6 +92,8 @@ class InspectionApp extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
+            backgroundColor: kPrimary,
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
@@ -84,13 +101,94 @@ class InspectionApp extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
+            foregroundColor: kPrimary,
+            side: const BorderSide(color: kPrimary),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           ),
         ),
       ),
-      home: const HomeScreen(),
+      home: const MainShell(),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// MAIN SHELL — Bottom Navigation (4 tabs)
+// ─────────────────────────────────────────────
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _currentIndex = 0;
+
+  static const _tabs = [
+    HomeScreen(),
+    PropertiesScreen(),
+    PaymentsScreen(),
+    MoreScreen(),
+  ];
+
+  static const _navItems = [
+    BottomNavigationBarItem(
+      icon: Icon(Icons.home_outlined),
+      activeIcon: Icon(Icons.home),
+      label: 'Home',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.apartment_outlined),
+      activeIcon: Icon(Icons.apartment),
+      label: 'Properties',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.receipt_long_outlined),
+      activeIcon: Icon(Icons.receipt_long),
+      label: 'Payments',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.more_horiz_outlined),
+      activeIcon: Icon(Icons.more_horiz),
+      label: 'More',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _tabs,
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (i) => setState(() => _currentIndex = i),
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: kPrimary,
+          unselectedItemColor: Colors.grey.shade500,
+          backgroundColor: Colors.white,
+          selectedLabelStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w400,
+            fontSize: 11,
+          ),
+          elevation: 0,
+          items: _navItems,
+        ),
+      ),
     );
   }
 }

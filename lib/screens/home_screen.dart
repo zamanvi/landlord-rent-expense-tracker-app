@@ -3,10 +3,6 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
-import 'new_inspection_screen.dart';
-import 'inspection_run_screen.dart';
-import 'templates_screen.dart';
-import 'branding_settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,7 +12,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
-  List<Inspection> _inspections = [];
+  List<RentPayment> _needsAttention = [];
+  List<RentPayment> _recentPaid     = [];
+  double _monthlyRent     = 0;
+  double _monthlyExpenses = 0;
+  int    _propertyCount   = 0;
+  int    _inspectionCount = 0;
 
   @override
   void initState() {
@@ -36,207 +37,432 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     super.dispose();
   }
 
-  // Called every time this screen becomes visible again after a nested
-  // route pops - covers pushReplacement chains (New Inspection -> Run
-  // Inspection) where a single awaited Navigator.push in this screen
-  // would otherwise resolve too early and miss the freshly saved report.
   @override
-  void didPopNext() {
-    _refresh();
-  }
+  void didPopNext() => _refresh();
 
   void _refresh() {
-    setState(() => _inspections = StorageService.getInspections());
+    setState(() {
+      _needsAttention  = StorageService.getNeedsAttention();
+      _monthlyRent     = StorageService.getMonthlyRentCollected();
+      _monthlyExpenses = StorageService.getMonthlyExpenses();
+      _propertyCount   = StorageService.propertyCount;
+      _inspectionCount = StorageService.getInspections().length;
+      _recentPaid      = StorageService.getPayments()
+          .where((p) => p.status == PaymentStatus.paid)
+          .take(5)
+          .toList();
+    });
   }
-
-  int _failCount(Inspection i) => i.items.where((item) => item.status == ItemStatus.fail).length;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final now = DateTime.now();
+    final month = DateFormat('MMMM y').format(now);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inspection Reports'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.checklist_rounded),
-            tooltip: 'Checklist Templates',
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TemplatesScreen()),
-              );
-              _refresh();
-            },
+      backgroundColor: kBg,
+      body: RefreshIndicator(
+        color: kPrimary,
+        onRefresh: () async => _refresh(),
+        child: CustomScrollView(
+          slivers: [
+            // ── Teal Header ──────────────────────────────
+            SliverToBoxAdapter(child: _buildHeader(month)),
+            // ── Summary Cards ────────────────────────────
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _buildSummaryGrid(),
+              ),
+            ),
+            // ── Needs Attention ──────────────────────────
+            if (_needsAttention.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _buildSection(
+                  title: 'Needs Attention',
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: const Color(0xFFDC2626),
+                  child: _buildAttentionList(),
+                ),
+              ),
+            // ── Recent Activity ───────────────────────────
+            SliverToBoxAdapter(
+              child: _buildSection(
+                title: 'Recent Activity',
+                icon: Icons.history_rounded,
+                iconColor: kPrimary,
+                child: _buildRecentActivity(),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Header (Deep Teal) ────────────────────────
+  Widget _buildHeader(String month) {
+    return Container(
+      color: kPrimary,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 16,
+        20,
+        24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Landlord',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: Colors.white,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+              // Pro badge placeholder
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: kAmber,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'FREE',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Company Branding',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const BrandingSettingsScreen()),
-              );
-            },
+          const SizedBox(height: 4),
+          Text(
+            month,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              color: Colors.white70,
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+            ),
           ),
-          const SizedBox(width: 4),
         ],
       ),
-      body: _inspections.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
+    );
+  }
+
+  // ── 2×2 Summary Grid ─────────────────────────
+  Widget _buildSummaryGrid() {
+    final fmt = NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0);
+    final cards = [
+      _SummaryCard(
+        label: 'Rent Collected',
+        value: fmt.format(_monthlyRent),
+        icon: Icons.attach_money_rounded,
+        color: kPrimary,
+      ),
+      _SummaryCard(
+        label: 'Expenses',
+        value: fmt.format(_monthlyExpenses),
+        icon: Icons.receipt_outlined,
+        color: const Color(0xFFDC2626),
+      ),
+      _SummaryCard(
+        label: 'Properties',
+        value: '$_propertyCount',
+        icon: Icons.apartment_rounded,
+        color: const Color(0xFF7C3AED),
+      ),
+      _SummaryCard(
+        label: 'Inspections',
+        value: '$_inspectionCount',
+        icon: Icons.checklist_rounded,
+        color: const Color(0xFF0369A1),
+      ),
+    ];
+
+    return Transform.translate(
+      offset: const Offset(0, -20),
+      child: GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 1.6,
+        children: cards.map(_buildSummaryCard).toList(),
+      ),
+    );
+  }
+
+  Widget _buildSummaryCard(_SummaryCard c) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(c.icon, color: c.color, size: 20),
+              const Spacer(),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c.value,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  color: c.color,
+                ),
+              ),
+              Text(
+                c.label,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Section wrapper ───────────────────────────
+  Widget _buildSection({
+    required String title,
+    required IconData icon,
+    required Color iconColor,
+    required Widget child,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: iconColor),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+
+  // ── Needs Attention list ──────────────────────
+  Widget _buildAttentionList() {
+    final now = DateTime.now();
+    return Column(
+      children: _needsAttention.map((p) {
+        final isOverdue = p.dueDate.isBefore(now);
+        final color = isOverdue ? const Color(0xFFDC2626) : kAmber;
+        final label = isOverdue
+            ? 'Overdue ${_daysAgo(p.dueDate)} days'
+            : 'Due in ${p.dueDate.difference(now).inDays} days';
+        final prop = StorageService.getProperties()
+            .where((pr) => pr.id == p.propertyId)
+            .firstOrNull;
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withAlpha(80)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withOpacity(0.08),
-                        shape: BoxShape.circle,
+                    Text(
+                      prop?.nickname ?? p.propertyId,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: Color(0xFF111827),
                       ),
-                      child: Icon(Icons.fact_check_outlined, size: 44, color: colorScheme.primary),
                     ),
-                    const SizedBox(height: 20),
                     Text(
-                      'No inspections yet',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(color: Colors.grey.shade800),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tap "New Inspection" below to create\nyour first report.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: Colors.grey.shade500, height: 1.4),
+                      label,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: color,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-              itemCount: _inspections.length,
-              itemBuilder: (context, index) {
-                final i = _inspections[index];
-                final label = i.clientName.isEmpty ? i.propertyAddress : i.clientName;
-                final fails = _failCount(i);
-                return Dismissible(
-                  key: ValueKey(i.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade400,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    child: const Icon(Icons.delete_outline, color: Colors.white),
-                  ),
-                  confirmDismiss: (_) => showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Delete inspection?'),
-                      content: const Text('This report will be permanently deleted.'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Cancel'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Delete'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  onDismissed: (_) async {
-                    await StorageService.deleteInspection(i.id);
-                    _refresh();
-                  },
-                  child: Card(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => InspectionRunScreen(inspection: i)),
-                        );
-                        _refresh();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withOpacity(0.08),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(Icons.description_outlined,
-                                  color: colorScheme.primary, size: 22),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(i.templateName,
-                                      style: Theme.of(context).textTheme.titleMedium),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    label.isEmpty
-                                        ? DateFormat.yMMMd().format(i.date)
-                                        : '$label · ${DateFormat.yMMMd().format(i.date)}',
-                                    style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (fails > 0) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.red.shade50,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '$fails failed',
-                                  style: TextStyle(
-                                    color: Colors.red.shade700,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                            Icon(Icons.chevron_right, color: Colors.grey.shade400),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('New Inspection'),
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const NewInspectionScreen()),
-          );
-          _refresh();
-        },
-      ),
+              Text(
+                '\$${p.amount.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
+
+  // ── Recent Activity ───────────────────────────
+  Widget _buildRecentActivity() {
+    if (_recentPaid.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: const Center(
+          child: Text(
+            'No recent payments yet.\nAdd a property to get started.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              color: Color(0xFF9CA3AF),
+              height: 1.6,
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: _recentPaid.map((p) {
+        final prop = StorageService.getProperties()
+            .where((pr) => pr.id == p.propertyId)
+            .firstOrNull;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: kPrimary.withAlpha(20),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.check_circle_outline,
+                    color: kPrimary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      prop?.nickname ?? 'Property',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    if (p.paidDate != null)
+                      Text(
+                        'Paid ${DateFormat('MMM d').format(p.paidDate!)}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Text(
+                '\$${p.amount.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: kPrimary,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  int _daysAgo(DateTime d) => DateTime.now().difference(d).inDays.abs();
+}
+
+class _SummaryCard {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  const _SummaryCard(
+      {required this.label,
+      required this.value,
+      required this.icon,
+      required this.color});
 }

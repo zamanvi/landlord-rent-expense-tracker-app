@@ -1,0 +1,737 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import '../main.dart';
+import '../models/models.dart';
+import '../services/storage_service.dart';
+import 'properties_screen.dart';
+import 'new_inspection_screen.dart';
+
+class PropertyDetailScreen extends StatefulWidget {
+  final Property property;
+  const PropertyDetailScreen({super.key, required this.property});
+
+  @override
+  State<PropertyDetailScreen> createState() => _PropertyDetailScreenState();
+}
+
+class _PropertyDetailScreenState extends State<PropertyDetailScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tab;
+  late Property _property;
+  List<RentPayment> _payments = [];
+  List<Expense>     _expenses = [];
+  List<Inspection>  _inspections = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _property = widget.property;
+    _tab = TabController(length: 3, vsync: this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    setState(() {
+      _payments    = StorageService.getPayments(propertyId: _property.id);
+      _expenses    = StorageService.getExpenses(propertyId: _property.id);
+      _inspections = StorageService.getInspections()
+          .where((i) => i.propertyId == _property.id)
+          .toList();
+    });
+  }
+
+  Future<void> _addRentPayment() async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => AddRentPaymentSheet(propertyId: _property.id),
+    );
+    if (result == true) _refresh();
+  }
+
+  Future<void> _addExpense() async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => AddExpenseSheet(propertyId: _property.id),
+    );
+    if (result == true) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_property.nickname),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => AddPropertyScreen(existing: _property)));
+              final updated = StorageService.getProperties()
+                  .where((p) => p.id == _property.id)
+                  .firstOrNull;
+              if (updated != null) setState(() => _property = updated);
+            },
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tab,
+          labelColor: kPrimary,
+          indicatorColor: kPrimary,
+          unselectedLabelColor: Colors.grey.shade500,
+          labelStyle: const TextStyle(
+              fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 13),
+          tabs: const [
+            Tab(text: 'Rent'),
+            Tab(text: 'Expenses'),
+            Tab(text: 'Inspections'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tab,
+        children: [
+          _RentTab(
+              payments: _payments,
+              onAdd: _addRentPayment,
+              onDelete: (id) async {
+                await StorageService.deletePayment(id);
+                _refresh();
+              }),
+          _ExpensesTab(
+              expenses: _expenses,
+              onAdd: _addExpense,
+              onDelete: (id) async {
+                await StorageService.deleteExpense(id);
+                _refresh();
+              }),
+          _InspectionsTab(
+              inspections: _inspections,
+              property: _property,
+              onAdd: () async {
+                await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => NewInspectionScreen(propertyId: _property.id)));
+                _refresh();
+              }),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Rent Tab ─────────────────────────────────
+class _RentTab extends StatelessWidget {
+  final List<RentPayment> payments;
+  final VoidCallback onAdd;
+  final void Function(String id) onDelete;
+  const _RentTab(
+      {required this.payments, required this.onAdd, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: payments.isEmpty
+          ? _empty()
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: payments.length,
+              itemBuilder: (_, i) => _card(payments[i]),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Payment',
+            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  Widget _card(RentPayment p) {
+    final color = p.status == PaymentStatus.paid
+        ? kPrimary
+        : p.status == PaymentStatus.late
+            ? kAmber
+            : const Color(0xFFDC2626);
+    final statusLabel = p.status == PaymentStatus.paid
+        ? 'Paid'
+        : p.status == PaymentStatus.late
+            ? 'Late'
+            : 'Missed';
+    return Dismissible(
+      key: Key(p.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDC2626),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      confirmDismiss: (_) async => true,
+      onDismissed: (_) => onDelete(p.id),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    DateFormat('MMMM y').format(p.dueDate),
+                    style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: Color(0xFF111827)),
+                  ),
+                  Text(
+                    'Due ${DateFormat('MMM d').format(p.dueDate)}',
+                    style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: Color(0xFF6B7280)),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '\$${p.amount.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: Color(0xFF111827)),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: color.withAlpha(25),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: color),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() => const Center(
+        child: Text('No rent records yet.\nTap + to add a payment.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Inter', fontSize: 13, color: Color(0xFF9CA3AF),
+                height: 1.6)),
+      );
+}
+
+// ── Expenses Tab ──────────────────────────────
+class _ExpensesTab extends StatelessWidget {
+  final List<Expense> expenses;
+  final VoidCallback onAdd;
+  final void Function(String id) onDelete;
+  const _ExpensesTab(
+      {required this.expenses, required this.onAdd, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = expenses.fold(0.0, (s, e) => s + e.amount);
+    return Scaffold(
+      body: Column(
+        children: [
+          if (expenses.isNotEmpty)
+            Container(
+              color: Colors.white,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  const Text('Total',
+                      style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Color(0xFF6B7280))),
+                  const Spacer(),
+                  Text(
+                    '\$${total.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: Color(0xFFDC2626)),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: expenses.isEmpty
+                ? const Center(
+                    child: Text('No expenses yet.\nTap + to log an expense.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            color: Color(0xFF9CA3AF),
+                            height: 1.6)),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: expenses.length,
+                    itemBuilder: (_, i) => _card(expenses[i]),
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Expense',
+            style:
+                TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  Widget _card(Expense e) {
+    return Dismissible(
+      key: Key(e.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDC2626),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      confirmDismiss: (_) async => true,
+      onDismissed: (_) => onDelete(e.id),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.description,
+                      style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: Color(0xFF111827))),
+                  Text(
+                    '${e.category.label} · ${DateFormat('MMM d, y').format(e.date)}',
+                    style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: Color(0xFF6B7280)),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '\$${e.amount.toStringAsFixed(2)}',
+              style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: Color(0xFFDC2626)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Inspections Tab ───────────────────────────
+class _InspectionsTab extends StatelessWidget {
+  final List<Inspection> inspections;
+  final Property property;
+  final VoidCallback onAdd;
+  const _InspectionsTab(
+      {required this.inspections,
+      required this.property,
+      required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: inspections.isEmpty
+          ? const Center(
+              child: Text('No inspections for this property yet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: Color(0xFF9CA3AF),
+                      height: 1.6)),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: inspections.length,
+              itemBuilder: (_, i) {
+                final ins = inspections[i];
+                final passed = ins.items
+                    .where((it) => it.status == ItemStatus.pass)
+                    .length;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.checklist_rounded,
+                          color: kPrimary, size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(ins.templateName,
+                                style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                    color: Color(0xFF111827))),
+                            Text(
+                              DateFormat('MMM d, y').format(ins.date),
+                              style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: Color(0xFF6B7280)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '$passed/${ins.items.length} ✓',
+                        style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: kPrimary),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: const Text('New Inspection',
+            style:
+                TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// BOTTOM SHEETS — Add Rent Payment / Add Expense
+// ─────────────────────────────────────────────
+
+class AddRentPaymentSheet extends StatefulWidget {
+  final String propertyId;
+  const AddRentPaymentSheet({super.key, required this.propertyId});
+
+  @override
+  State<AddRentPaymentSheet> createState() => _AddRentPaymentSheetState();
+}
+
+class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
+  final _amountCtrl = TextEditingController();
+  final _notesCtrl  = TextEditingController();
+  DateTime _dueDate  = DateTime.now();
+  DateTime? _paidDate;
+  PaymentStatus _status = PaymentStatus.paid;
+  bool _saving = false;
+
+  Future<void> _pickDate(bool isPaid) async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: isPaid ? (_paidDate ?? DateTime.now()) : _dueDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (d == null) return;
+    setState(() {
+      if (isPaid) {
+        _paidDate = d;
+      } else {
+        _dueDate = d;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Enter a valid amount')));
+      return;
+    }
+    setState(() => _saving = true);
+    final p = RentPayment(
+      id: const Uuid().v4(),
+      propertyId: widget.propertyId,
+      amount: amount,
+      dueDate: _dueDate,
+      paidDate: _status == PaymentStatus.paid ? (_paidDate ?? DateTime.now()) : null,
+      status: _status,
+      notes: _notesCtrl.text.trim(),
+    );
+    await StorageService.savePayment(p);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = DateFormat('MMM d, y');
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Add Rent Payment',
+              style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: Color(0xFF111827))),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _amountCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+                labelText: 'Amount (\$)', hintText: '1500'),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _pickDate(false),
+                  icon: const Icon(Icons.calendar_today, size: 16),
+                  label: Text('Due: ${fmt.format(_dueDate)}',
+                      style: const TextStyle(
+                          fontFamily: 'Inter', fontSize: 13)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<PaymentStatus>(
+            segments: const [
+              ButtonSegment(value: PaymentStatus.paid, label: Text('Paid')),
+              ButtonSegment(value: PaymentStatus.late, label: Text('Late')),
+              ButtonSegment(value: PaymentStatus.missed, label: Text('Missed')),
+            ],
+            selected: {_status},
+            onSelectionChanged: (s) => setState(() => _status = s.first),
+            style: ButtonStyle(
+              textStyle: WidgetStateProperty.all(
+                  const TextStyle(fontFamily: 'Inter', fontSize: 12)),
+            ),
+          ),
+          if (_status == PaymentStatus.paid) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _pickDate(true),
+              icon: const Icon(Icons.check_circle_outline, size: 16),
+              label: Text(
+                  'Paid on: ${fmt.format(_paidDate ?? DateTime.now())}',
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13)),
+            ),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                : const Text('Save Payment'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class AddExpenseSheet extends StatefulWidget {
+  final String propertyId;
+  const AddExpenseSheet({super.key, required this.propertyId});
+
+  @override
+  State<AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends State<AddExpenseSheet> {
+  final _descCtrl   = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  final _notesCtrl  = TextEditingController();
+  ExpenseCategory _category = ExpenseCategory.repairs;
+  DateTime _date = DateTime.now();
+  bool _saving = false;
+
+  Future<void> _pickDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (d != null) setState(() => _date = d);
+  }
+
+  Future<void> _save() async {
+    final desc   = _descCtrl.text.trim();
+    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (desc.isEmpty || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter description and amount')));
+      return;
+    }
+    setState(() => _saving = true);
+    final e = Expense(
+      id: const Uuid().v4(),
+      propertyId: widget.propertyId,
+      description: desc,
+      amount: amount,
+      category: _category,
+      date: _date,
+      notes: _notesCtrl.text.trim(),
+    );
+    await StorageService.saveExpense(e);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Add Expense',
+              style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: Color(0xFF111827))),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _descCtrl,
+            decoration: const InputDecoration(
+                labelText: 'Description', hintText: 'Roof repair'),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _amountCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+                labelText: 'Amount (\$)', hintText: '250.00'),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<ExpenseCategory>(
+            value: _category,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: ExpenseCategory.values
+                .map((c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(c.label,
+                          style: const TextStyle(
+                              fontFamily: 'Inter', fontSize: 14)),
+                    ))
+                .toList(),
+            onChanged: (v) => setState(() => _category = v!),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 14,
+                color: Color(0xFF111827)),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _pickDate,
+            icon: const Icon(Icons.calendar_today, size: 16),
+            label: Text(
+                'Date: ${DateFormat('MMM d, y').format(_date)}',
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 13)),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                : const Text('Save Expense'),
+          ),
+        ],
+      ),
+    );
+  }
+}
