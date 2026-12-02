@@ -1,7 +1,7 @@
 name: move_in_move_out_inspection
 description: Landlord app — rent tracking, expenses, inspections & PDF reports. Offline-first.
 publish_to: 'none'
-version: 2.0.0+2
+version: 4.0.0+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -35,6 +35,11 @@ dependencies:
   googleapis: ^13.2.0
   http: ^1.2.0
   path: ^1.9.0
+  # Phase 4 — In-App Purchases
+  in_app_purchase: ^3.2.0
+  # Phase 5 — Dark mode & widget
+  shared_preferences: ^2.3.0
+  home_widget: ^0.5.0
 
 dev_dependencies:
   flutter_test:

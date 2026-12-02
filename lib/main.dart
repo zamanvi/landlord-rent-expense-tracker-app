@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'services/storage_service.dart';
 import 'services/notification_service.dart';
+import 'services/purchase_service.dart';
+import 'services/theme_service.dart';
+import 'services/widget_service.dart';
 import 'screens/reports_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/properties_screen.dart';
@@ -20,11 +23,35 @@ void main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await StorageService.init();
   await NotificationService.initialize();
+  await PurchaseService.initialize();
+  await ThemeService().load();
+  await WidgetService.initialize();
   runApp(const LandlordApp());
 }
 
-class LandlordApp extends StatelessWidget {
+class LandlordApp extends StatefulWidget {
   const LandlordApp({super.key});
+
+  @override
+  State<LandlordApp> createState() => _LandlordAppState();
+}
+
+class _LandlordAppState extends State<LandlordApp> {
+  final _themeService = ThemeService();
+
+  @override
+  void initState() {
+    super.initState();
+    _themeService.addListener(_onThemeChange);
+  }
+
+  @override
+  void dispose() {
+    _themeService.removeListener(_onThemeChange);
+    super.dispose();
+  }
+
+  void _onThemeChange() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +65,8 @@ class LandlordApp extends StatelessWidget {
       title: 'Landlord: Rent & Expense Log',
       debugShowCheckedModeBanner: false,
       navigatorObservers: [routeObserver],
+      themeMode: _themeService.mode,
+      darkTheme: _buildDarkTheme(),
       theme: ThemeData(
         colorScheme: colorScheme,
         useMaterial3: true,
@@ -115,6 +144,69 @@ class LandlordApp extends StatelessWidget {
       home: const MainShell(),
     );
   }
+}
+
+ThemeData _buildDarkTheme() {
+  final colorScheme = ColorScheme.fromSeed(
+    seedColor: kPrimary,
+    primary: kPrimary,
+    brightness: Brightness.dark,
+  );
+  return ThemeData(
+    colorScheme: colorScheme,
+    useMaterial3: true,
+    fontFamily: 'Inter',
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: const Color(0xFF111827),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: const Color(0xFF1F2937),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFF374151)),
+      ),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+    ),
+    appBarTheme: const AppBarTheme(
+      centerTitle: false,
+      elevation: 0,
+      backgroundColor: Color(0xFF1F2937),
+      foregroundColor: Colors.white,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontWeight: FontWeight.w700,
+        fontSize: 20,
+        color: Colors.white,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF1F2937),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF374151)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF374151)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: kPrimary, width: 1.6),
+      ),
+      hintStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+      ),
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────
