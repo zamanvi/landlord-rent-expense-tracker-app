@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
@@ -384,6 +386,53 @@ class _ExpensesTab extends StatelessWidget {
                   fontSize: 15,
                   color: Color(0xFFDC2626)),
             ),
+            if (e.receiptPhotoPath != null) ...[
+              const SizedBox(height: 4),
+              GestureDetector(
+                onTap: () => _showReceiptPhoto(context, e.receiptPhotoPath!),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F766E).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.receipt_long, size: 12, color: Color(0xFF0F766E)),
+                      SizedBox(width: 3),
+                      Text('Receipt',
+                          style: TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFF0F766E),
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showReceiptPhoto(BuildContext context, String photoPath) {
+    showDialog(
+      context: context,
+      builder: (_) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              child: Image.file(File(photoPath), fit: BoxFit.contain),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
           ],
         ),
       ),
@@ -600,6 +649,36 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
                   style: const TextStyle(fontFamily: 'Inter', fontSize: 13)),
             ),
           ],
+          const SizedBox(height: 12),
+          // Receipt photo
+          if (_receiptPhotoPath != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(
+                File(_receiptPhotoPath!),
+                height: 120,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _pickReceipt,
+            icon: const Icon(Icons.receipt_long, size: 16),
+            label: Text(_receiptPhotoPath == null
+                ? 'Attach Receipt Photo'
+                : 'Change Receipt Photo'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF0F766E),
+              side: const BorderSide(color: Color(0xFF0F766E)),
+            ),
+          ),
+          if (_receiptPhotoPath != null)
+            TextButton(
+              onPressed: () => setState(() => _receiptPhotoPath = null),
+              child: Text('Remove Photo',
+                  style: TextStyle(color: Colors.red.shade600, fontSize: 12)),
+            ),
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _saving ? null : _save,
@@ -632,6 +711,34 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   ExpenseCategory _category = ExpenseCategory.repairs;
   DateTime _date = DateTime.now();
   bool _saving = false;
+  String? _receiptPhotoPath;
+
+  Future<void> _pickReceipt() async {
+    final picker = ImagePicker();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take Photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final img = await picker.pickImage(source: source, imageQuality: 80);
+    if (img != null) setState(() => _receiptPhotoPath = img.path);
+  }
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(
@@ -660,6 +767,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       category: _category,
       date: _date,
       notes: _notesCtrl.text.trim(),
+      receiptPhotoPath: _receiptPhotoPath,
     );
     await StorageService.saveExpense(e);
     if (mounted) Navigator.of(context).pop(true);

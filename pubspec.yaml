@@ -30,6 +30,11 @@ dependencies:
   timezone: ^0.9.4
   permission_handler: ^11.3.1
   open_filex: ^4.5.0
+  # Phase 3 — Google Drive Backup & image handling
+  google_sign_in: ^6.2.1
+  googleapis: ^13.2.0
+  http: ^1.2.0
+  path: ^1.9.0
 
 dev_dependencies:
   flutter_test:

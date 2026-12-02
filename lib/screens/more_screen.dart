@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../services/storage_service.dart';
 import 'reports_screen.dart';
+import 'backup_screen.dart';
 import 'home_screen.dart';
 import 'templates_screen.dart';
 import 'branding_settings_screen.dart';
@@ -61,6 +62,16 @@ class MoreScreen extends StatelessWidget {
           const SizedBox(height: 8),
           // ── Settings ─────────────────────────
           _sectionHeader('Settings'),
+          _menuItem(
+            context,
+            icon: Icons.cloud_sync_outlined,
+            iconColor: const Color(0xFF2563EB),
+            title: 'Backup & Restore',
+            subtitle: 'Google Drive backup, local export & restore',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const BackupScreen()),
+            ),
+          ),
           _menuItem(
             context,
             icon: Icons.business_outlined,

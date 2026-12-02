@@ -168,6 +168,55 @@ class StorageService {
         .fold(0.0, (sum, p) => sum + p.amount);
   }
 
+
+  // ─────────────────────────────────────────────────────────
+  // BACKUP HELPERS
+  // ─────────────────────────────────────────────────────────
+  static List<RentPayment> getAllPayments() =>
+      _payments.values.toList();
+
+  static List<Expense> getAllExpenses() =>
+      _expenses.values.toList();
+
+  static List<Inspection> getAllInspections() =>
+      _inspections.values.toList();
+
+  static Future<void> restoreFromBackup(Map<String, dynamic> json) async {
+    // Clear existing data
+    await _properties.clear();
+    await _payments.clear();
+    await _expenses.clear();
+    await _inspections.clear();
+
+    // Restore properties
+    final props = json['properties'] as List? ?? [];
+    for (final p in props) {
+      final prop = Property.fromJson(p as Map<String, dynamic>);
+      await _properties.put(prop.id, prop);
+    }
+
+    // Restore payments
+    final payments = json['payments'] as List? ?? [];
+    for (final p in payments) {
+      final pay = RentPayment.fromJson(p as Map<String, dynamic>);
+      await _payments.put(pay.id, pay);
+    }
+
+    // Restore expenses
+    final expenses = json['expenses'] as List? ?? [];
+    for (final e in expenses) {
+      final exp = Expense.fromJson(e as Map<String, dynamic>);
+      await _expenses.put(exp.id, exp);
+    }
+
+    // Restore inspections
+    final inspections = json['inspections'] as List? ?? [];
+    for (final i in inspections) {
+      final ins = Inspection.fromJson(i as Map<String, dynamic>);
+      await _inspections.put(ins.id, ins);
+    }
+  }
+
   /// Total expenses this calendar month
   static double getMonthlyExpenses() {
     final now = DateTime.now();

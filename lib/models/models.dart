@@ -315,16 +315,25 @@ class BrandingSettings {
 class AppSettings {
   bool isPro;
   String proExpiryDate; // ISO8601 or '' for lifetime
+  DateTime? lastBackupDate;
 
-  AppSettings({this.isPro = false, this.proExpiryDate = ''});
+  AppSettings({
+    this.isPro = false,
+    this.proExpiryDate = '',
+    this.lastBackupDate,
+  });
 
   Map<String, dynamic> toJson() => {
         'isPro': isPro,
         'proExpiryDate': proExpiryDate,
+        'lastBackupDate': lastBackupDate?.toIso8601String(),
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
         isPro: j['isPro'] ?? false,
         proExpiryDate: j['proExpiryDate'] ?? '',
+        lastBackupDate: j['lastBackupDate'] != null
+            ? DateTime.tryParse(j['lastBackupDate'])
+            : null,
       );
 }
