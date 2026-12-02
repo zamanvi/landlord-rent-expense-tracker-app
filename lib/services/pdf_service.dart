@@ -1,131 +1,444 @@
 import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/models.dart';
+import 'storage_service.dart';
 
 class PdfService {
-  static Future<File> generateReport(Inspection inspection, BrandingSettings branding) async {
-    final doc = pw.Document();
+  static const _teal = PdfColor.fromInt(0xFF0F766E);
+  static const _amber = PdfColor.fromInt(0xFFF59E0B);
+  static const _grey = PdfColor.fromInt(0xFF6B7280);
+  static const _lightGrey = PdfColor.fromInt(0xFFF3F4F6);
+  static const _red = PdfColor.fromInt(0xFFEF4444);
+  static const _black = PdfColor.fromInt(0xFF111827);
 
-    pw.MemoryImage? logoImage;
-    if (branding.logoPath != null && File(branding.logoPath!).existsSync()) {
-      logoImage = pw.MemoryImage(File(branding.logoPath!).readAsBytesSync());
-    }
+  static final _usd = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+  static final _dateFmt = DateFormat('MMM d, yyyy');
 
-    final photoImages = <pw.MemoryImage>[];
-    for (final path in inspection.photoPaths) {
-      final f = File(path);
-      if (f.existsSync()) photoImages.add(pw.MemoryImage(f.readAsBytesSync()));
-    }
+  // ─────────────────────────────────────────────────────────────
+  // IRS SCHEDULE E — Annual Summary PDF
+  // ─────────────────────────────────────────────────────────────
+  static Future<File> generateScheduleE({
+    required int year,
+    String? propertyId,  // null = all properties
+  }) async {
+    final pdf = pw.Document();
+    final font = await PdfGoogleFonts.interRegular();
+    final fontBold = await PdfGoogleFonts.interBold();
 
-    pw.MemoryImage? signatureImage;
-    if (inspection.signaturePath != null && File(inspection.signaturePath!).existsSync()) {
-      signatureImage = pw.MemoryImage(File(inspection.signaturePath!).readAsBytesSync());
-    }
+    final properties = propertyId != null
+        ? StorageService.getProperties().where((p) => p.id == propertyId).toList()
+        : StorageService.getProperties();
 
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(28),
-        build: (context) => [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    branding.companyName.isEmpty ? 'Inspection Report' : branding.companyName,
-                    style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-                  ),
-                  if (branding.contactInfo.isNotEmpty)
-                    pw.Text(branding.contactInfo, style: const pw.TextStyle(fontSize: 10)),
-                ],
-              ),
-              if (logoImage != null) pw.Image(logoImage, width: 60, height: 60),
-            ],
-          ),
-          pw.SizedBox(height: 16),
-          pw.Text(inspection.templateName,
-              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),
-          pw.Text('Client: ${inspection.clientName}'),
-          pw.Text('Property: ${inspection.propertyAddress}'),
-          pw.Text('Date: ${inspection.date.toLocal().toString().split(' ').first}'),
-          pw.SizedBox(height: 16),
-          pw.Table(
-            border: pw.TableBorder.all(width: 0.5, color: PdfColors.grey400),
-            columnWidths: const {
-              0: pw.FlexColumnWidth(3),
-              1: pw.FlexColumnWidth(1),
-              2: pw.FlexColumnWidth(3),
-            },
-            children: [
-              pw.TableRow(
-                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-                children: [
-                  _cell('Item', bold: true),
-                  _cell('Status', bold: true),
-                  _cell('Notes', bold: true),
-                ],
-              ),
-              ...inspection.items.map(
-                (item) => pw.TableRow(children: [
-                  _cell(item.label),
-                  _cell(item.status.name.toUpperCase()),
-                  _cell(item.note),
-                ]),
-              ),
-            ],
-          ),
-          if (inspection.generalNotes.isNotEmpty) ...[
+    final branding = StorageService.getBranding();
+
+    for (final prop in properties) {
+      final payments = StorageService.getPayments(propertyId: prop.id)
+          .where((p) =>
+              p.status == PaymentStatus.paid &&
+              p.paidDate != null &&
+              p.paidDate!.year == year)
+          .toList();
+
+      final expenses = StorageService.getExpenses(propertyId: prop.id)
+          .where((e) => e.date.year == year)
+          .toList();
+
+      final totalRent = payments.fold(0.0, (s, p) => s + p.amount);
+      final totalExp  = expenses.fold(0.0, (s, e) => s + e.amount);
+      final netIncome = totalRent - totalExp;
+
+      // Group expenses by IRS category
+      final Map<ExpenseCategory, double> byCategory = {};
+      for (final cat in ExpenseCategory.values) {
+        byCategory[cat] = expenses
+            .where((e) => e.category == cat)
+            .fold(0.0, (s, e) => s + e.amount);
+      }
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.letter,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 36),
+          header: (context) => _buildHeader(
+            font, fontBold, branding.companyName, year, prop),
+          footer: (context) => _buildFooter(font, context),
+          build: (context) => [
             pw.SizedBox(height: 12),
-            pw.Text('Additional Notes', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-            pw.Text(inspection.generalNotes),
-          ],
-          if (photoImages.isNotEmpty) ...[
+            // Income section
+            _sectionTitle(fontBold, 'Part I — Rental Income'),
+            pw.SizedBox(height: 6),
+            _incomeTable(font, fontBold, payments, totalRent),
             pw.SizedBox(height: 16),
-            pw.Text('Photos', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 8),
-            pw.Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: photoImages
-                  .map((img) => pw.Container(
-                        width: 150,
-                        height: 150,
-                        child: pw.Image(img, fit: pw.BoxFit.cover),
-                      ))
-                  .toList(),
-            ),
-          ],
-          pw.SizedBox(height: 24),
-          if (signatureImage != null) ...[
-            pw.Text('Inspector Signature', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-            pw.Container(height: 80, child: pw.Image(signatureImage)),
-          ],
-          if (branding.terms.isNotEmpty) ...[
+            // Expense section
+            _sectionTitle(fontBold, 'Part II — Expenses (IRS Schedule E)'),
+            pw.SizedBox(height: 6),
+            _expenseTable(font, fontBold, byCategory, totalExp),
             pw.SizedBox(height: 16),
-            pw.Divider(),
-            pw.Text(branding.terms, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            // Net Income summary
+            _summaryBox(font, fontBold, totalRent, totalExp, netIncome),
+            pw.SizedBox(height: 20),
+            // Expense detail
+            if (expenses.isNotEmpty) ...[
+              _sectionTitle(fontBold, 'Expense Detail Log'),
+              pw.SizedBox(height: 6),
+              _expenseDetail(font, fontBold, expenses),
+            ],
           ],
-        ],
-      ),
-    );
+        ),
+      );
+    }
 
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/report_${inspection.id}.pdf');
-    await file.writeAsBytes(await doc.save());
+    final dir  = await getApplicationDocumentsDirectory();
+    final file = File(
+        '\${dir.path}/schedule_e_\$year\${propertyId != null ? '_\$propertyId' : ''}.pdf');
+    await file.writeAsBytes(await pdf.save());
     return file;
   }
 
-  static pw.Widget _cell(String text, {bool bold = false}) => pw.Padding(
-        padding: const pw.EdgeInsets.all(4),
-        child: pw.Text(
-          text,
-          style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal),
+  // ─────────────────────────────────────────────────────────────
+  // RENT RECEIPT PDF
+  // ─────────────────────────────────────────────────────────────
+  static Future<File> generateRentReceipt({
+    required RentPayment payment,
+    required Property property,
+  }) async {
+    final pdf = pw.Document();
+    final font = await PdfGoogleFonts.interRegular();
+    final fontBold = await PdfGoogleFonts.interBold();
+    final branding = StorageService.getBranding();
+
+    pdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.letter,
+      margin: const pw.EdgeInsets.all(48),
+      build: (context) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          // Header
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.all(20),
+            decoration: pw.BoxDecoration(
+              color: _teal,
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  branding.companyName.isNotEmpty
+                      ? branding.companyName : 'Rent Receipt',
+                  style: pw.TextStyle(
+                      font: fontBold, fontSize: 20,
+                      color: PdfColors.white),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'RENT PAYMENT RECEIPT',
+                  style: pw.TextStyle(
+                      font: font, fontSize: 11,
+                      color: PdfColors.white70),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
+          // Property info
+          _receiptRow(font, fontBold, 'Property',
+              '\${property.nickname} — \${property.address}'),
+          _receiptRow(font, fontBold, 'Location',
+              '\${property.city}, \${property.state} \${property.zip}'),
+          pw.SizedBox(height: 12),
+          pw.Divider(color: _lightGrey),
+          pw.SizedBox(height: 12),
+          // Payment info
+          _receiptRow(font, fontBold, 'Amount Paid',
+              _usd.format(payment.amount)),
+          _receiptRow(font, fontBold, 'Due Date',
+              _dateFmt.format(payment.dueDate)),
+          if (payment.paidDate != null)
+            _receiptRow(font, fontBold, 'Date Paid',
+                _dateFmt.format(payment.paidDate!)),
+          _receiptRow(font, fontBold, 'Status',
+              payment.status.name.toUpperCase()),
+          if (payment.notes != null && payment.notes!.isNotEmpty)
+            _receiptRow(font, fontBold, 'Notes', payment.notes!),
+          pw.SizedBox(height: 24),
+          pw.Divider(color: _lightGrey),
+          pw.SizedBox(height: 12),
+          pw.Text(
+            'This receipt was generated by Landlord: Rent & Expense Log.',
+            style: pw.TextStyle(font: font, fontSize: 9, color: _grey),
+          ),
+        ],
+      ),
+    ));
+
+    final dir  = await getApplicationDocumentsDirectory();
+    final file = File('\${dir.path}/receipt_\${payment.id}.pdf');
+    await file.writeAsBytes(await pdf.save());
+    return file;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Share / Print helpers
+  // ─────────────────────────────────────────────────────────────
+  static Future<void> sharePdf(File file, {String? subject}) async {
+    await Share.shareXFiles(
+      [XFile(file.path)],
+      subject: subject ?? 'PDF Report',
+    );
+  }
+
+  static Future<void> printPdf(File file) async {
+    await Printing.layoutPdf(
+      onLayout: (_) async => file.readAsBytes(),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // PDF widget helpers
+  // ─────────────────────────────────────────────────────────────
+  static pw.Widget _buildHeader(pw.Font font, pw.Font bold,
+      String company, int year, Property prop) {
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.only(bottom: 8),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: _teal, width: 2)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text(
+              company.isNotEmpty ? company : 'Landlord Report',
+              style: pw.TextStyle(font: bold, fontSize: 14, color: _teal),
+            ),
+            pw.Text(
+              'IRS Schedule E Summary — Tax Year \$year',
+              style: pw.TextStyle(font: font, fontSize: 10, color: _grey),
+            ),
+          ]),
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            pw.Text(
+              prop.nickname,
+              style: pw.TextStyle(font: bold, fontSize: 11, color: _black),
+            ),
+            pw.Text(
+              prop.address,
+              style: pw.TextStyle(font: font, fontSize: 9, color: _grey),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildFooter(pw.Font font, pw.Context context) {
+    return pw.Container(
+      alignment: pw.Alignment.centerRight,
+      margin: const pw.EdgeInsets.only(top: 8),
+      child: pw.Text(
+        'Page \${context.pageNumber} of \${context.pagesCount}  •  '
+        'Generated by Landlord: Rent & Expense Log',
+        style: pw.TextStyle(font: font, fontSize: 8, color: _grey),
+      ),
+    );
+  }
+
+  static pw.Widget _sectionTitle(pw.Font bold, String title) =>
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: pw.BoxDecoration(
+          color: _teal,
+          borderRadius: pw.BorderRadius.circular(4),
         ),
+        child: pw.Text(title,
+            style: pw.TextStyle(font: bold, fontSize: 11,
+                color: PdfColors.white)),
       );
+
+  static pw.Widget _incomeTable(pw.Font font, pw.Font bold,
+      List<RentPayment> payments, double total) {
+    return pw.Table(
+      border: pw.TableBorder.all(color: _lightGrey),
+      columnWidths: {
+        0: const pw.FlexColumnWidth(2),
+        1: const pw.FlexColumnWidth(2),
+        2: const pw.FlexColumnWidth(1.5),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _lightGrey),
+          children: ['Due Date', 'Paid Date', 'Amount'].map((h) =>
+            pw.Padding(
+              padding: const pw.EdgeInsets.all(6),
+              child: pw.Text(h,
+                  style: pw.TextStyle(font: bold, fontSize: 9)),
+            )).toList(),
+        ),
+        ...payments.map((p) => pw.TableRow(children: [
+          _cell(font, _dateFmt.format(p.dueDate)),
+          _cell(font, p.paidDate != null ? _dateFmt.format(p.paidDate!) : '—'),
+          _cell(font, _usd.format(p.amount), align: pw.TextAlign.right),
+        ])),
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _lightGrey),
+          children: [
+            _cell(bold, 'Total Rent Collected', bold: true),
+            _cell(bold, ''),
+            _cell(bold, _usd.format(total),
+                bold: true, align: pw.TextAlign.right),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _expenseTable(pw.Font font, pw.Font bold,
+      Map<ExpenseCategory, double> byCategory, double total) {
+    final rows = byCategory.entries
+        .where((e) => e.value > 0)
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: _lightGrey),
+      columnWidths: {
+        0: const pw.FlexColumnWidth(3),
+        1: const pw.FlexColumnWidth(1.5),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _lightGrey),
+          children: ['IRS Category', 'Amount'].map((h) =>
+            pw.Padding(
+              padding: const pw.EdgeInsets.all(6),
+              child: pw.Text(h,
+                  style: pw.TextStyle(font: bold, fontSize: 9)),
+            )).toList(),
+        ),
+        ...rows.map((e) => pw.TableRow(children: [
+          _cell(font, e.key.label),
+          _cell(font, _usd.format(e.value), align: pw.TextAlign.right),
+        ])),
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _lightGrey),
+          children: [
+            _cell(bold, 'Total Expenses', bold: true),
+            _cell(bold, _usd.format(total),
+                bold: true, align: pw.TextAlign.right),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _summaryBox(pw.Font font, pw.Font bold,
+      double income, double expenses, double net) {
+    final isPositive = net >= 0;
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(14),
+      decoration: pw.BoxDecoration(
+        color: isPositive
+            ? const PdfColor.fromInt(0xFFDCFCE7)
+            : const PdfColor.fromInt(0xFFFEE2E2),
+        borderRadius: pw.BorderRadius.circular(6),
+        border: pw.Border.all(
+          color: isPositive
+              ? const PdfColor.fromInt(0xFF22C55E)
+              : _red,
+        ),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+        children: [
+          _summaryItem(font, bold, 'Total Income', _usd.format(income), _teal),
+          _summaryItem(font, bold, 'Total Expenses', _usd.format(expenses), _red),
+          _summaryItem(font, bold, 'Net Income', _usd.format(net),
+              isPositive
+                  ? const PdfColor.fromInt(0xFF16A34A)
+                  : _red),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _summaryItem(pw.Font font, pw.Font bold,
+      String label, String value, PdfColor color) {
+    return pw.Column(children: [
+      pw.Text(label,
+          style: pw.TextStyle(font: font, fontSize: 9, color: _grey)),
+      pw.SizedBox(height: 4),
+      pw.Text(value,
+          style: pw.TextStyle(font: bold, fontSize: 14, color: color)),
+    ]);
+  }
+
+  static pw.Widget _expenseDetail(pw.Font font, pw.Font bold,
+      List<Expense> expenses) {
+    return pw.Table(
+      border: pw.TableBorder.all(color: _lightGrey),
+      columnWidths: {
+        0: const pw.FlexColumnWidth(2),
+        1: const pw.FlexColumnWidth(2),
+        2: const pw.FlexColumnWidth(1.5),
+        3: const pw.FlexColumnWidth(1.5),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _lightGrey),
+          children: ['Date', 'Description', 'Category', 'Amount'].map((h) =>
+            pw.Padding(
+              padding: const pw.EdgeInsets.all(6),
+              child: pw.Text(h,
+                  style: pw.TextStyle(font: bold, fontSize: 9)),
+            )).toList(),
+        ),
+        ...expenses.map((e) => pw.TableRow(children: [
+          _cell(font, _dateFmt.format(e.date)),
+          _cell(font, e.description),
+          _cell(font, e.category.label),
+          _cell(font, _usd.format(e.amount), align: pw.TextAlign.right),
+        ])),
+      ],
+    );
+  }
+
+  static pw.Widget _cell(pw.Font font, String text,
+      {bool bold = false, pw.TextAlign align = pw.TextAlign.left}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(5),
+      child: pw.Text(text,
+          textAlign: align,
+          style: pw.TextStyle(font: font, fontSize: 9)),
+    );
+  }
+
+  static pw.Widget _receiptRow(pw.Font font, pw.Font bold,
+      String label, String value) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 5),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 100,
+            child: pw.Text(label,
+                style: pw.TextStyle(font: bold, fontSize: 10, color: _grey)),
+          ),
+          pw.Expanded(
+            child: pw.Text(value,
+                style: pw.TextStyle(font: font, fontSize: 10, color: _black)),
+          ),
+        ],
+      ),
+    );
+  }
 }

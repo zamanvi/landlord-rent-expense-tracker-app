@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../services/storage_service.dart';
+import 'reports_screen.dart';
 import 'home_screen.dart';
 import 'templates_screen.dart';
 import 'branding_settings_screen.dart';
@@ -20,6 +21,20 @@ class MoreScreen extends StatelessWidget {
           if (!isPro) _buildProBanner(context),
           const SizedBox(height: 8),
 
+          // ── Reports ──────────────────────────
+          _sectionHeader('Reports & Export'),
+          _menuItem(
+            context,
+            icon: Icons.bar_chart_rounded,
+            iconColor: const Color(0xFF0F766E),
+            title: 'IRS Schedule E & PDF Export',
+            subtitle: 'Annual tax summary, rent receipts & PDF reports',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ReportsScreen()),
+            ),
+          ),
+
+          const SizedBox(height: 8),
           // ── Inspections ───────────────────────
           _sectionHeader('Inspections'),
           _menuItem(

@@ -25,6 +25,11 @@ dependencies:
   uuid: ^4.4.0
   intl: ^0.19.0
   url_launcher: ^6.3.0
+  # Phase 3 — Notifications & file access
+  flutter_local_notifications: ^18.0.0
+  timezone: ^0.9.4
+  permission_handler: ^11.3.1
+  open_filex: ^4.5.0
 
 dev_dependencies:
   flutter_test:

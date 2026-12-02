@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'services/storage_service.dart';
+import 'services/notification_service.dart';
+import 'screens/reports_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/properties_screen.dart';
 import 'screens/payments_screen.dart';
@@ -17,6 +19,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await StorageService.init();
+  await NotificationService.initialize();
   runApp(const LandlordApp());
 }
 
