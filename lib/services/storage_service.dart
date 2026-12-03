@@ -173,13 +173,13 @@ class StorageService {
   // BACKUP HELPERS
   // ─────────────────────────────────────────────────────────
   static List<RentPayment> getAllPayments() =>
-      _payments.values.toList();
+      _payments.values.map((e) => RentPayment.fromJson(Map<String, dynamic>.from(e as Map))).toList();
 
   static List<Expense> getAllExpenses() =>
-      _expenses.values.toList();
+      _expenses.values.map((e) => Expense.fromJson(Map<String, dynamic>.from(e as Map))).toList();
 
   static List<Inspection> getAllInspections() =>
-      _inspections.values.toList();
+      _inspections.values.map((e) => Inspection.fromJson(Map<String, dynamic>.from(e as Map))).toList();
 
   static Future<void> restoreFromBackup(Map<String, dynamic> json) async {
     // Clear existing data

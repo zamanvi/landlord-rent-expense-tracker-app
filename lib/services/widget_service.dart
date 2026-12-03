@@ -1,8 +1,8 @@
 import 'package:home_widget/home_widget.dart';
 import 'storage_service.dart';
+import '../models/models.dart';
 
 /// Updates the Android home screen widget with current rent summary.
-/// Widget layout lives in android/app/src/main/res/layout/rent_widget.xml
 class WidgetService {
   static const _appGroupId = 'com.landlordapp.rentwidget';
   static const _widgetName = 'RentWidgetProvider';
@@ -17,8 +17,7 @@ class WidgetService {
       final payments  = StorageService.getAllPayments();
       final now       = DateTime.now();
       final thisMonth = payments.where((p) {
-        final d = DateTime.tryParse(p.dueDate);
-        return d != null && d.month == now.month && d.year == now.year;
+        return p.dueDate.month == now.month && p.dueDate.year == now.year;
       }).toList();
 
       final totalDue  = thisMonth.fold(0.0, (s, p) => s + p.amount);
@@ -28,8 +27,7 @@ class WidgetService {
       final overdue   = payments
           .where((p) =>
               !p.isPaid &&
-              DateTime.tryParse(p.dueDate) != null &&
-              DateTime.tryParse(p.dueDate)!.isBefore(now))
+              p.dueDate.isBefore(now))
           .length;
 
       await HomeWidget.saveWidgetData<String>(

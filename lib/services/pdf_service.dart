@@ -96,7 +96,7 @@ class PdfService {
 
     final dir  = await getApplicationDocumentsDirectory();
     final file = File(
-        '\${dir.path}/schedule_e_\$year\${propertyId != null ? '_\$propertyId' : ''}.pdf');
+        "${dir.path}/schedule_e_${year}${propertyId != null ? '_${propertyId}' : ''}.pdf");
     await file.writeAsBytes(await pdf.save());
     return file;
   }
@@ -142,7 +142,7 @@ class PdfService {
                   'RENT PAYMENT RECEIPT',
                   style: pw.TextStyle(
                       font: font, fontSize: 11,
-                      color: PdfColors.white70),
+                      color: PdfColors.white),
                 ),
               ],
             ),
@@ -441,4 +441,125 @@ class PdfService {
       ),
     );
   }
+  // ─────────────────────────────────────────────────────────────
+  // INSPECTION REPORT PDF
+  // ─────────────────────────────────────────────────────────────
+  static Future<File> generateReport(
+      Inspection inspection, BrandingSettings branding) async {
+    final pdf = pw.Document();
+    final font = await PdfGoogleFonts.interRegular();
+    final fontBold = await PdfGoogleFonts.interBold();
+
+    final passCount = inspection.items.where((i) => i.status == ItemStatus.pass).length;
+    final failCount = inspection.items.where((i) => i.status == ItemStatus.fail).length;
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.letter,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 36),
+        build: (context) => [
+          // Header
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: pw.BoxDecoration(color: _teal),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('PROPERTY INSPECTION REPORT',
+                    style: pw.TextStyle(
+                        font: fontBold,
+                        fontSize: 16,
+                        color: PdfColors.white)),
+                if (branding.companyName.isNotEmpty)
+                  pw.Text(branding.companyName,
+                      style: pw.TextStyle(
+                          font: font, fontSize: 10, color: PdfColors.white)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 16),
+          // Property info
+          _receiptRow(font, fontBold, 'Property', inspection.propertyAddress),
+          _receiptRow(font, fontBold, 'Tenant/Client', inspection.clientName),
+          _receiptRow(font, fontBold, 'Date', _dateFmt.format(inspection.date)),
+          _receiptRow(font, fontBold, 'Template', inspection.templateName),
+          pw.SizedBox(height: 8),
+          // Summary
+          pw.Row(children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                color: const PdfColor(0.1, 0.8, 0.1),
+                borderRadius: pw.BorderRadius.circular(6)),
+              child: pw.Text('Pass: $passCount',
+                  style: pw.TextStyle(font: fontBold, fontSize: 11, color: PdfColors.white)),
+            ),
+            pw.SizedBox(width: 8),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                color: _red,
+                borderRadius: pw.BorderRadius.circular(6)),
+              child: pw.Text('Fail: $failCount',
+                  style: pw.TextStyle(font: fontBold, fontSize: 11, color: PdfColors.white)),
+            ),
+          ]),
+          pw.SizedBox(height: 16),
+          // Items
+          pw.Text('Inspection Items',
+              style: pw.TextStyle(font: fontBold, fontSize: 13, color: _black)),
+          pw.SizedBox(height: 8),
+          ...inspection.items.map((item) => pw.Container(
+            margin: const pw.EdgeInsets.only(bottom: 4),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: pw.BoxDecoration(
+              color: item.status == ItemStatus.fail
+                  ? PdfColor.fromInt(0xFFFFEBEB)
+                  : _lightGrey,
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            child: pw.Row(children: [
+              pw.Container(
+                width: 60,
+                child: pw.Text(
+                  item.status.name.toUpperCase(),
+                  style: pw.TextStyle(
+                    font: fontBold,
+                    fontSize: 9,
+                    color: item.status == ItemStatus.pass
+                        ? PdfColor.fromInt(0xFF16A34A)
+                        : item.status == ItemStatus.fail
+                            ? _red
+                            : _grey,
+                  ),
+                ),
+              ),
+              pw.Expanded(
+                child: pw.Text(item.label,
+                    style: pw.TextStyle(font: font, fontSize: 10, color: _black)),
+              ),
+              if (item.note.isNotEmpty)
+                pw.Text('Note: \${item.note}',
+                    style: pw.TextStyle(font: font, fontSize: 9, color: _grey)),
+            ]),
+          )).toList(),
+          if (inspection.generalNotes.isNotEmpty) ...[
+            pw.SizedBox(height: 12),
+            pw.Text('General Notes',
+                style: pw.TextStyle(font: fontBold, fontSize: 11, color: _black)),
+            pw.SizedBox(height: 4),
+            pw.Text(inspection.generalNotes,
+                style: pw.TextStyle(font: font, fontSize: 10, color: _black)),
+          ],
+        ],
+      ),
+    );
+
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(
+        "\${dir.path}/inspection_\${inspection.id}.pdf");
+    await file.writeAsBytes(await pdf.save());
+    return file;
+  }
+
 }

@@ -39,7 +39,7 @@ dependencies:
   in_app_purchase: ^3.2.0
   # Phase 5 — Dark mode & widget
   shared_preferences: ^2.3.0
-  home_widget: ^0.5.0
+  home_widget: ^0.9.1
 
 dev_dependencies:
   flutter_test:

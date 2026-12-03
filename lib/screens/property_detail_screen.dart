@@ -316,7 +316,7 @@ class _ExpensesTab extends StatelessWidget {
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: expenses.length,
-                    itemBuilder: (_, i) => _card(expenses[i]),
+                    itemBuilder: (ctx, i) => _card(ctx, expenses[i]),
                   ),
           ),
         ],
@@ -333,7 +333,7 @@ class _ExpensesTab extends StatelessWidget {
     );
   }
 
-  Widget _card(Expense e) {
+  Widget _card(BuildContext context, Expense e) {
     return Dismissible(
       key: Key(e.id),
       direction: DismissDirection.endToStart,
@@ -548,6 +548,34 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
   DateTime? _paidDate;
   PaymentStatus _status = PaymentStatus.paid;
   bool _saving = false;
+  String? _receiptPhotoPath;
+
+  Future<void> _pickReceipt() async {
+    final picker = ImagePicker();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take Photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final img = await picker.pickImage(source: source, imageQuality: 70);
+    if (img != null) setState(() => _receiptPhotoPath = img.path);
+  }
 
   Future<void> _pickDate(bool isPaid) async {
     final d = await showDatePicker(

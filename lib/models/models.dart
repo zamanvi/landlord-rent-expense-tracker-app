@@ -16,6 +16,7 @@ class Property {
   int rentDueDayOfMonth; // 1–28
   String notes;
 
+
   Property({
     required this.id,
     required this.nickname,
@@ -66,6 +67,8 @@ class RentPayment {
   DateTime? paidDate;
   PaymentStatus status;
   String notes;
+
+  bool get isPaid => status == PaymentStatus.paid;
 
   RentPayment({
     required this.id,
@@ -146,6 +149,7 @@ class Expense {
   DateTime date;
   String? receiptPhotoPath;
   String notes;
+
 
   Expense({
     required this.id,

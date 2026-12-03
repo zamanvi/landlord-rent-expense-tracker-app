@@ -12,7 +12,7 @@ class PaymentsScreen extends StatefulWidget {
 }
 
 class _PaymentsScreenState extends State<PaymentsScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tab;
   List<RentPayment> _payments = [];
   List<Expense> _expenses = [];
@@ -21,17 +21,31 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tab = TabController(length: 2, vsync: this);
     _refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tab.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refresh();
+  }
+
   void _refresh() {
+    if (!mounted) return;
     setState(() {
       _payments   = StorageService.getPayments();
       _expenses   = StorageService.getExpenses();
@@ -67,7 +81,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
       ),
       body: Column(
         children: [
-          // ── Summary bar ───────────────────────
           Container(
             color: Colors.white,
             padding:
