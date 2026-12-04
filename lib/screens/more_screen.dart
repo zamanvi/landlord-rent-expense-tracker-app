@@ -32,7 +32,12 @@ class _MoreScreenState extends State<MoreScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // ── Pro Banner ────────────────────────
-          if (!StorageService.isPro) _buildProBanner(context),
+          ValueListenableBuilder(
+            valueListenable: StorageService.appSettingsListenable,
+            builder: (ctx, _, __) => StorageService.isPro
+                ? const SizedBox.shrink()
+                : _buildProBanner(ctx),
+          ),
           const SizedBox(height: 8),
 
           // ── Reports ──────────────────────────

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/models.dart';
 
@@ -143,6 +144,10 @@ class StorageService {
       _settings.put('app_settings', s.toJson());
 
   static bool get isPro => getAppSettings().isPro;
+
+  /// Fires only when the 'app_settings' key changes (e.g. after a purchase).
+  static ValueListenable<Box> get appSettingsListenable =>
+      _settings.listenable(keys: const ['app_settings']);
 
   // ─── DASHBOARD SUMMARY ───────────────────────
   /// "Needs Attention": overdue payments + due in ≤7 days
