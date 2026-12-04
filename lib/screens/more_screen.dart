@@ -14,14 +14,13 @@ class MoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPro = StorageService.isPro;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // ── Pro Banner ────────────────────────
-          if (!isPro) _buildProBanner(context),
+          if (!StorageService.isPro) _buildProBanner(context),
           const SizedBox(height: 8),
 
           // ── Reports ──────────────────────────
@@ -33,7 +32,7 @@ class MoreScreen extends StatelessWidget {
             title: 'IRS Schedule E & PDF Export',
             subtitle: 'Annual tax summary, rent receipts & PDF reports',
             onTap: () {
-              if (!isPro) {
+              if (!StorageService.isPro) {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const PaywallScreen()),
                 );
