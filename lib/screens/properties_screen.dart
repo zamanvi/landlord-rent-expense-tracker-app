@@ -4,6 +4,7 @@ import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
 import 'property_detail_screen.dart';
+import 'paywall_screen.dart';
 
 class PropertiesScreen extends StatefulWidget {
   const PropertiesScreen({super.key});
@@ -68,7 +69,13 @@ class _PropertiesScreenState extends State<PropertiesScreen> with RouteAware {
             child: const Text('Not Now'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () async {
+              Navigator.pop(context); // close dialog
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PaywallScreen()),
+              );
+              if (mounted) _refresh(); // pick up isPro changes
+            },
             child: const Text('Upgrade — \$5.99/mo'),
           ),
         ],
