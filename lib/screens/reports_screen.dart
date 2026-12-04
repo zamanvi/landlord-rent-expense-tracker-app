@@ -302,7 +302,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           subtitle: Text(
             _usd.format(payment.amount) +
                 (payment.paidDate != null
-                    ? '  •  Paid \${_fmt(payment.paidDate!)}'
+                    ? '  •  Paid ${_fmt(payment.paidDate!)}'
                     : ''),
             style: const TextStyle(fontSize: 12),
           ),
@@ -476,7 +476,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   String _fmt(DateTime d) =>
-      '\${_month(d.month)} \${d.day}, \${d.year}';
+      '${_month(d.month)} ${d.day}, ${d.year}';
 
   static String _month(int m) => const [
         '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
