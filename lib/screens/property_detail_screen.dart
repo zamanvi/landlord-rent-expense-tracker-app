@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../services/storage_service.dart';
 import 'properties_screen.dart';
 import 'new_inspection_screen.dart';
+import 'inspection_run_screen.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
   final Property property;
@@ -471,7 +472,14 @@ class _InspectionsTab extends StatelessWidget {
                 final passed = ins.items
                     .where((it) => it.status == ItemStatus.pass)
                     .length;
-                return Container(
+                return GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => InspectionRunScreen(inspection: ins),
+                    ),
+                  ),
+                  child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -513,6 +521,7 @@ class _InspectionsTab extends StatelessWidget {
                             color: kPrimary),
                       ),
                     ],
+                  ),
                   ),
                 );
               }),

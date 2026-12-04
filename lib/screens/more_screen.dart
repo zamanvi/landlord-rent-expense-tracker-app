@@ -32,9 +32,17 @@ class MoreScreen extends StatelessWidget {
             iconColor: const Color(0xFF0F766E),
             title: 'IRS Schedule E & PDF Export',
             subtitle: 'Annual tax summary, rent receipts & PDF reports',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ReportsScreen()),
-            ),
+            onTap: () {
+              if (!isPro) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PaywallScreen()),
+                );
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ReportsScreen()),
+                );
+              }
+            },
           ),
 
           const SizedBox(height: 8),

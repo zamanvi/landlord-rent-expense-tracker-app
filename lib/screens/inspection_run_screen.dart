@@ -6,6 +6,7 @@ import '../services/pdf_service.dart';
 import 'photo_annotate_screen.dart';
 import 'signature_screen.dart';
 import 'report_preview_screen.dart';
+import 'paywall_screen.dart';
 
 class InspectionRunScreen extends StatefulWidget {
   final Inspection inspection;
@@ -61,6 +62,13 @@ class _InspectionRunScreenState extends State<InspectionRunScreen> {
   }
 
   Future<void> _generateReport() async {
+    final isPro = StorageService.isPro;
+    if (!isPro) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PaywallScreen()),
+      );
+      return;
+    }
     setState(() => _generating = true);
     try {
       final branding = StorageService.getBranding();
@@ -70,6 +78,15 @@ class _InspectionRunScreenState extends State<InspectionRunScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => ReportPreviewScreen(pdfFile: file)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to generate report: $e'),
+            backgroundColor: Colors.red.shade700,
+          ),
         );
       }
     } finally {
