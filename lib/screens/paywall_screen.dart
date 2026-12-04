@@ -229,11 +229,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         child: Icon(f.$2, color: _teal, size: 15),
                       ),
                       const SizedBox(width: 12),
-                      Text(f.$1,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500)),
+                      Expanded(
+                        child: Text(f.$1,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                      ),
                     ],
                   ),
                 ))
