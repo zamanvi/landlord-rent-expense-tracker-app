@@ -419,14 +419,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
     final product = PurchaseService.getProduct(_selectedSku);
     if (product == null) {
-      // Dev mode / Play Store unavailable — unlock directly for testing
-      final settings = StorageService.getAppSettings();
-      settings.isPro = true;
-      settings.proExpiryDate =
-          _selectedSku == ProSku.lifetime ? 'lifetime' : '';
-      await StorageService.saveAppSettings(settings);
-      setState(() => _loading = false);
-      _showSuccess();
+      if (kDebugMode) {
+        // Debug build only (emulator / no Play Store): unlock directly for testing.
+        final settings = StorageService.getAppSettings();
+        settings.isPro = true;
+        settings.proExpiryDate =
+            _selectedSku == ProSku.lifetime ? 'lifetime' : '';
+        await StorageService.saveAppSettings(settings);
+        setState(() => _loading = false);
+        _showSuccess();
+        return;
+      }
+      // Release build: never grant Pro without a real store purchase.
+      setState(() {
+        _loading = false;
+        _errorMsg = 'Store is unavailable right now. Please try again later.';
+      });
       return;
     }
 
