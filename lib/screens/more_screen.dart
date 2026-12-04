@@ -9,8 +9,20 @@ import 'home_screen.dart';
 import 'templates_screen.dart';
 import 'branding_settings_screen.dart';
 
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
+
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  Future<void> _openPaywall() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const PaywallScreen()),
+    );
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +45,7 @@ class MoreScreen extends StatelessWidget {
             subtitle: 'Annual tax summary, rent receipts & PDF reports',
             onTap: () {
               if (!StorageService.isPro) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PaywallScreen()),
-                );
+                _openPaywall();
               } else {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const ReportsScreen()),
@@ -187,10 +197,7 @@ class MoreScreen extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontSize: 13),
             ),
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const PaywallScreen())),
+            onPressed: _openPaywall,
             child: const Text('See Plans'),
           ),
         ],
