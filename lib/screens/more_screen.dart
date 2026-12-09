@@ -112,9 +112,16 @@ class _MoreScreenState extends State<MoreScreen> {
             iconColor: const Color(0xFF7C3AED),
             title: 'Company Branding',
             subtitle: 'Logo, contact info & PDF terms',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const BrandingSettingsScreen()),
-            ),
+            onTap: () {
+              if (!StorageService.isPro) {
+                _openPaywall();
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) => const BrandingSettingsScreen()),
+                );
+              }
+            },
           ),
 
           const SizedBox(height: 8),
@@ -125,7 +132,7 @@ class _MoreScreenState extends State<MoreScreen> {
             icon: Icons.info_outline_rounded,
             iconColor: Colors.grey.shade600,
             title: 'App Version',
-            subtitle: 'v2.0.0 — Landlord: Rent & Expense Log',
+            subtitle: 'v4.1.0 — Landlord: Rent & Expense Log',
             onTap: null,
           ),
           _menuItem(

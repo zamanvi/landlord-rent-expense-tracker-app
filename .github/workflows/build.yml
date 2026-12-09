@@ -19,6 +19,13 @@ jobs:
         run: |
           flutter create --platforms=android --org com.zamanvi --project-name move_in_move_out_inspection .
           sed -i 's/android:label="[^"]*"/android:label="Move In Move Out Inspection"/' android/app/src/main/AndroidManifest.xml
+          # Permissions the generated manifest does not include: INTERNET (Drive backup,
+          # Play Billing in release builds) and POST_NOTIFICATIONS (Android 13+ reminders).
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          grep -q 'android.permission.POST_NOTIFICATIONS' "$MANIFEST" || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$MANIFEST"
           # The printing plugin requires compileSdk/targetSdk >= 33; force a modern SDK
           # regardless of whatever flutter.compileSdkVersion the generator defaulted to.
           # Handles both Groovy (build.gradle) and Kotlin DSL (build.gradle.kts) templates.

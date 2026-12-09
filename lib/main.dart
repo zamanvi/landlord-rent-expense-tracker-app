@@ -27,6 +27,25 @@ void main() async {
   await ThemeService().load();
   await WidgetService.initialize();
   runApp(const LandlordApp());
+  _setUpReminders();
+}
+
+/// Pro feature: rent reminders and overdue alerts. Runs after the first frame
+/// so a permission dialog or an error never blocks app start.
+Future<void> _setUpReminders() async {
+  try {
+    if (!StorageService.isPro) {
+      await NotificationService.cancelAllNotifications();
+      return;
+    }
+    if (!await NotificationService.hasPermission()) {
+      await NotificationService.requestPermission();
+    }
+    await NotificationService.scheduleAllReminders();
+    await NotificationService.checkAndAlertOverdue();
+  } catch (e) {
+    debugPrint('Reminder setup failed: $e');
+  }
 }
 
 class LandlordApp extends StatefulWidget {

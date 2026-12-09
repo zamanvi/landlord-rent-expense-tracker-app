@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 import '../services/backup_service.dart';
 import '../services/storage_service.dart';
+import 'paywall_screen.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -310,6 +311,13 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _doBackup() async {
+    if (!StorageService.isPro) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PaywallScreen()),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
     setState(() {
       _loading = true;
       _statusMsg = null;

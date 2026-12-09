@@ -29,6 +29,13 @@ class PurchaseService {
   static bool _available = false;
   static bool get isAvailable => _available;
 
+  // Set when Google Play confirms an active purchase during this app run.
+  static bool _confirmedThisRun = false;
+
+  // Subscriptions are re-confirmed with Google Play on every launch. If Play
+  // cannot be reached we keep Pro for this many days before asking again.
+  static const _subscriptionGraceDays = 7;
+
   // ─────────────────────────────────────────────────────────────
   // INITIALIZE — call once at app start
   // ─────────────────────────────────────────────────────────────
@@ -47,6 +54,35 @@ class PurchaseService {
 
     await loadProducts();
     await _restorePurchases();
+    // Do not block app start while waiting for Play.
+    unawaited(validateEntitlement());
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // VALIDATE ENTITLEMENT (no server)
+  // Play Billing returns only active purchases on restore. Each confirmed
+  // purchase renews the local expiry. If the local expiry has passed and Play
+  // did not confirm anything, Pro is turned off (cancelled or expired).
+  // Lifetime is never revoked here.
+  // ─────────────────────────────────────────────────────────────
+  static Future<void> validateEntitlement() async {
+    final s = StorageService.getAppSettings();
+    if (!s.isPro) return;
+    if (s.proExpiryDate == 'lifetime' || s.proExpiryDate.isEmpty) return;
+
+    final expiry = DateTime.tryParse(s.proExpiryDate);
+    if (expiry == null || expiry.isAfter(DateTime.now())) return;
+    if (!_available) return; // offline or no Play: try again next launch
+
+    await Future.delayed(const Duration(seconds: 8));
+    if (_confirmedThisRun) return;
+
+    final latest = StorageService.getAppSettings();
+    if (latest.proExpiryDate == 'lifetime') return;
+    latest.isPro = false;
+    latest.proExpiryDate = '';
+    await StorageService.saveAppSettings(latest);
+    debugPrint('Pro turned off: no active purchase found on Google Play');
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -136,18 +172,17 @@ class PurchaseService {
 
   static Future<void> _handleSuccessfulPurchase(
       PurchaseDetails purchase) async {
+    _confirmedThisRun = true;
     final settings = StorageService.getAppSettings();
     settings.isPro = true;
 
     if (purchase.productID == ProSku.lifetime) {
       settings.proExpiryDate = 'lifetime';
-    } else if (purchase.productID == ProSku.yearly) {
+    } else if (settings.proExpiryDate != 'lifetime') {
+      // Monthly or yearly: short renewable window, renewed every time Play
+      // confirms the subscription is still active.
       final expiry =
-          DateTime.now().add(const Duration(days: 365));
-      settings.proExpiryDate = expiry.toIso8601String();
-    } else if (purchase.productID == ProSku.monthly) {
-      final expiry =
-          DateTime.now().add(const Duration(days: 30));
+          DateTime.now().add(const Duration(days: _subscriptionGraceDays));
       settings.proExpiryDate = expiry.toIso8601String();
     }
 

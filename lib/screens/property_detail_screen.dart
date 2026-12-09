@@ -9,6 +9,7 @@ import '../services/storage_service.dart';
 import 'properties_screen.dart';
 import 'new_inspection_screen.dart';
 import 'inspection_run_screen.dart';
+import 'paywall_screen.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
   final Property property;
@@ -560,6 +561,13 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
   String? _receiptPhotoPath;
 
   Future<void> _pickReceipt() async {
+    if (!StorageService.isPro) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PaywallScreen()),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
     final picker = ImagePicker();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,

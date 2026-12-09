@@ -100,8 +100,8 @@ class NotificationService {
     await _plugin.zonedSchedule(
       id,
       'Rent Due in $daysBefore Days 🏠',
-      '\${property.nickname}: \$${payment.amount.toStringAsFixed(0)} due on '
-          '\${_formatDate(payment.dueDate)}',
+      '${property.nickname}: \$${payment.amount.toStringAsFixed(0)} due on '
+          '${_formatDate(payment.dueDate)}',
       tzDate,
       NotificationDetails(
         android: AndroidNotificationDetails(
@@ -112,17 +112,17 @@ class NotificationService {
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
           styleInformation: BigTextStyleInformation(
-            'Property: \${property.nickname}\n'
-            'Address: \${property.address}\n'
-            'Amount: \$\${payment.amount.toStringAsFixed(2)}\n'
-            'Due Date: \${_formatDate(payment.dueDate)}',
+            'Property: ${property.nickname}\n'
+            'Address: ${property.address}\n'
+            'Amount: \$${payment.amount.toStringAsFixed(2)}\n'
+            'Due Date: ${_formatDate(payment.dueDate)}',
           ),
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
-      payload: 'payment:\${payment.id}',
+      payload: 'payment:${payment.id}',
     );
   }
 
@@ -142,8 +142,8 @@ class NotificationService {
     await _plugin.show(
       id,
       'Overdue Rent Alert ⚠️',
-      '\${property.nickname}: \$${payment.amount.toStringAsFixed(0)} is '
-          '\$daysOverdue day\${daysOverdue == 1 ? "" : "s"} overdue!',
+      '${property.nickname}: \$${payment.amount.toStringAsFixed(0)} is '
+          '$daysOverdue day${daysOverdue == 1 ? "" : "s"} overdue!',
       NotificationDetails(
         android: AndroidNotificationDetails(
           _overdueChannelId,
@@ -154,11 +154,11 @@ class NotificationService {
           icon: '@mipmap/ic_launcher',
           color: const Color(0xFFEF4444),
           styleInformation: BigTextStyleInformation(
-            'Property: \${property.nickname}\n'
-            'Address: \${property.address}\n'
-            'Amount Due: \$\${payment.amount.toStringAsFixed(2)}\n'
-            'Was Due: \${_formatDate(payment.dueDate)}\n'
-            'Days Overdue: \$daysOverdue',
+            'Property: ${property.nickname}\n'
+            'Address: ${property.address}\n'
+            'Amount Due: \$${payment.amount.toStringAsFixed(2)}\n'
+            'Was Due: ${_formatDate(payment.dueDate)}\n'
+            'Days Overdue: $daysOverdue',
           ),
           actions: [
             const AndroidNotificationAction('mark_paid', 'Mark as Paid',
@@ -168,7 +168,7 @@ class NotificationService {
           ],
         ),
       ),
-      payload: 'overdue:\${payment.id}',
+      payload: 'overdue:${payment.id}',
     );
   }
 
@@ -243,17 +243,17 @@ class NotificationService {
   // ─────────────────────────────────────────────────────────────
   static void _onNotificationTap(NotificationResponse response) {
     // Navigation handled by the app's routing
-    debugPrint('Notification tapped: \${response.payload}');
+    debugPrint('Notification tapped: ${response.payload}');
   }
 
   static int _paymentNotificationId(String paymentId) =>
       paymentId.hashCode & 0x7FFFFFFF;
 
   static int _overdueNotificationId(String paymentId) =>
-      ('overdue_\$paymentId').hashCode & 0x7FFFFFFF;
+      ('overdue_$paymentId').hashCode & 0x7FFFFFFF;
 
   static String _formatDate(DateTime date) =>
-      '\${_month(date.month)} \${date.day}, \${date.year}';
+      '${_month(date.month)} ${date.day}, ${date.year}';
 
   static String _month(int m) => const [
         '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
