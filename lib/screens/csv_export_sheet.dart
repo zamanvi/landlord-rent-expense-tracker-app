@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/csv_service.dart';
 import '../services/storage_service.dart';
 
@@ -28,7 +28,7 @@ Future<void> showCsvExportSheet(BuildContext context) async {
               const Text('Export CSV',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
               const SizedBox(height: 4),
-              const Text('Opens in Excel or Google Sheets. Send it to your accountant.',
+              const Text('Share it with your accountant or open it in Excel or Google Sheets.',
                   style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
               const SizedBox(height: 12),
               DropdownButton<int>(
@@ -44,7 +44,9 @@ Future<void> showCsvExportSheet(BuildContext context) async {
                 label: const Text('Rent payments'),
                 onPressed: () async {
                   final f = await CsvService.exportPayments(year);
-                  await OpenFilex.open(f.path);
+                  // Share sheet works on every phone (email, Drive, Sheets); opening a CSV
+                  // directly fails silently when no spreadsheet app is installed.
+                  await Share.shareXFiles([XFile(f.path, mimeType: 'text/csv')]);
                 },
               ),
               const SizedBox(height: 8),
@@ -53,7 +55,9 @@ Future<void> showCsvExportSheet(BuildContext context) async {
                 label: const Text('Expenses'),
                 onPressed: () async {
                   final f = await CsvService.exportExpenses(year);
-                  await OpenFilex.open(f.path);
+                  // Share sheet works on every phone (email, Drive, Sheets); opening a CSV
+                  // directly fails silently when no spreadsheet app is installed.
+                  await Share.shareXFiles([XFile(f.path, mimeType: 'text/csv')]);
                 },
               ),
             ],
