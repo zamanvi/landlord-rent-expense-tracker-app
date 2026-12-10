@@ -227,6 +227,79 @@ class NotificationService {
   }
 
   // ─────────────────────────────────────────────────────────────
+  // LEASE RENEWAL REMINDERS (Pro) — 60 and 30 days before the end
+  // ─────────────────────────────────────────────────────────────
+  static Future<void> scheduleLeaseReminders({
+    required Lease lease,
+    required Property property,
+  }) async {
+    if (!_initialized) await initialize();
+    if (!await hasPermission()) return;
+    for (final days in const [60, 30]) {
+      final when = lease.endDate.subtract(Duration(days: days));
+      final id = ('lease_${lease.id}_$days').hashCode & 0x7FFFFFFF;
+      await _plugin.cancel(id);
+      if (when.isBefore(DateTime.now())) continue;
+      await _plugin.zonedSchedule(
+        id,
+        'Lease ends in $days days',
+        '${property.nickname}: lease ends on ${_formatDate(lease.endDate)}. '
+            'Time to talk about renewal.',
+        tz.TZDateTime.from(
+            DateTime(when.year, when.month, when.day, 9, 0), tz.local),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _rentChannelId,
+            _rentChannelName,
+            channelDescription: 'Upcoming rent payment reminders',
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: 'lease:${lease.id}',
+      );
+    }
+  }
+
+  /// Re-schedules reminders for every saved lease (call at app start, Pro).
+  static Future<void> scheduleAllLeaseReminders() async {
+    final props = {for (final p in StorageService.getProperties()) p.id: p};
+    for (final l in StorageService.getLeases()) {
+      final prop = props[l.propertyId];
+      if (prop != null) {
+        await scheduleLeaseReminders(lease: l, property: prop);
+      }
+    }
+  }
+
+  /// Gentle nudge when the last Drive backup is old.
+  static Future<void> showBackupReminder() async {
+    if (!_initialized) await initialize();
+    if (!await hasPermission()) return;
+    await _plugin.show(
+      987654,
+      'Back up your rent records',
+      'Your last backup is more than 14 days old. Open Backup & Restore to '
+          'save a copy to Google Drive.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _rentChannelId,
+          _rentChannelName,
+          channelDescription: 'Upcoming rent payment reminders',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          icon: '@mipmap/ic_launcher',
+        ),
+      ),
+      payload: 'backup',
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
   // CANCEL
   // ─────────────────────────────────────────────────────────────
   static Future<void> cancelPaymentNotification(String paymentId) async {

@@ -61,8 +61,8 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   @override
   Widget build(BuildContext context) {
     final totalRent = _payments
-        .where((p) => p.status == PaymentStatus.paid)
-        .fold(0.0, (s, p) => s + p.amount);
+        .where((p) => p.received > 0)
+        .fold(0.0, (s, p) => s + p.received);
     final totalExp  = _expenses.fold(0.0, (s, e) => s + e.amount);
     final net = totalRent - totalExp;
 

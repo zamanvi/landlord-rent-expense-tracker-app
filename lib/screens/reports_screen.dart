@@ -198,7 +198,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final payments =
           StorageService.getPayments(propertyId: p.id)
               .where((pay) =>
-                  pay.status == PaymentStatus.paid &&
+                  pay.received > 0 &&
                   pay.paidDate != null &&
                   pay.paidDate!.year == _selectedYear)
               .toList();
@@ -207,7 +207,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               .where((e) => e.date.year == _selectedYear)
               .toList();
 
-      totalRent += payments.fold(0.0, (s, p) => s + p.amount);
+      totalRent += payments.fold(0.0, (s, p) => s + p.received);
       totalExp += expenses.fold(0.0, (s, e) => s + e.amount);
     }
 

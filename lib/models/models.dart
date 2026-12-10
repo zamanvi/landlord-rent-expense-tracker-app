@@ -67,8 +67,26 @@ class RentPayment {
   DateTime? paidDate;
   PaymentStatus status;
   String notes;
+  double? amountPaid;        // null = paid in full (or nothing paid yet)
+  String method;             // Cash, Check, Zelle, Other
+  double lateFee;            // fee added on top of the rent
+  String? receiptPhotoPath;
 
   bool get isPaid => status == PaymentStatus.paid;
+
+  /// Total owed for this month: rent plus any late fee.
+  double get totalDue => amount + lateFee;
+
+  /// Money actually received so far.
+  double get received =>
+      amountPaid ?? (status == PaymentStatus.paid ? totalDue : 0);
+
+  double get balance {
+    final b = totalDue - received;
+    return b < 0 ? 0 : b;
+  }
+
+  bool get isPartial => received > 0 && balance > 0.009;
 
   RentPayment({
     required this.id,
@@ -78,6 +96,10 @@ class RentPayment {
     this.paidDate,
     this.status = PaymentStatus.missed,
     this.notes = '',
+    this.amountPaid,
+    this.method = 'Cash',
+    this.lateFee = 0,
+    this.receiptPhotoPath,
   });
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +110,10 @@ class RentPayment {
         'paidDate': paidDate?.toIso8601String(),
         'status': status.name,
         'notes': notes,
+        'amountPaid': amountPaid,
+        'method': method,
+        'lateFee': lateFee,
+        'receiptPhotoPath': receiptPhotoPath,
       };
 
   factory RentPayment.fromJson(Map<String, dynamic> j) => RentPayment(
@@ -101,8 +127,16 @@ class RentPayment {
           orElse: () => PaymentStatus.missed,
         ),
         notes: j['notes'] ?? '',
+        amountPaid: j['amountPaid'] == null
+            ? null
+            : (j['amountPaid'] as num).toDouble(),
+        method: j['method'] ?? 'Cash',
+        lateFee: ((j['lateFee'] ?? 0) as num).toDouble(),
+        receiptPhotoPath: j['receiptPhotoPath'],
       );
 }
+
+const kPaymentMethods = ['Cash', 'Check', 'Zelle', 'Venmo', 'Other'];
 
 // ══════════════════════════════════════════════
 // 3. EXPENSE
@@ -320,17 +354,38 @@ class AppSettings {
   bool isPro;
   String proExpiryDate; // ISO8601 or '' for lifetime
   DateTime? lastBackupDate;
+  bool autoRent;          // create each month's rent entry automatically
+  int graceDays;          // late fee starts this many days after the due date
+  String lateFeeType;     // 'none' | 'flat' | 'percent'
+  double lateFeeValue;    // dollars for flat, percent of rent for percent
+  bool appLockEnabled;
+  String pinHash;         // salted hash, never the PIN itself
+  bool autoBackup;        // weekly Google Drive backup (Pro)
 
   AppSettings({
     this.isPro = false,
     this.proExpiryDate = '',
     this.lastBackupDate,
+    this.autoRent = true,
+    this.graceDays = 3,
+    this.lateFeeType = 'none',
+    this.lateFeeValue = 0,
+    this.appLockEnabled = false,
+    this.pinHash = '',
+    this.autoBackup = false,
   });
 
   Map<String, dynamic> toJson() => {
         'isPro': isPro,
         'proExpiryDate': proExpiryDate,
         'lastBackupDate': lastBackupDate?.toIso8601String(),
+        'autoRent': autoRent,
+        'graceDays': graceDays,
+        'lateFeeType': lateFeeType,
+        'lateFeeValue': lateFeeValue,
+        'appLockEnabled': appLockEnabled,
+        'pinHash': pinHash,
+        'autoBackup': autoBackup,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -339,5 +394,134 @@ class AppSettings {
         lastBackupDate: j['lastBackupDate'] != null
             ? DateTime.tryParse(j['lastBackupDate'])
             : null,
+        autoRent: j['autoRent'] ?? true,
+        graceDays: j['graceDays'] ?? 3,
+        lateFeeType: j['lateFeeType'] ?? 'none',
+        lateFeeValue: ((j['lateFeeValue'] ?? 0) as num).toDouble(),
+        appLockEnabled: j['appLockEnabled'] ?? false,
+        pinHash: j['pinHash'] ?? '',
+        autoBackup: j['autoBackup'] ?? false,
+      );
+}
+
+
+// ══════════════════════════════════════════════
+// 7. TENANT
+// ══════════════════════════════════════════════
+class Tenant {
+  final String id;
+  String propertyId;
+  String name;
+  String phone;
+  String email;
+  String notes;
+
+  Tenant({
+    required this.id,
+    required this.propertyId,
+    required this.name,
+    this.phone = '',
+    this.email = '',
+    this.notes = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'propertyId': propertyId,
+        'name': name,
+        'phone': phone,
+        'email': email,
+        'notes': notes,
+      };
+
+  factory Tenant.fromJson(Map<String, dynamic> j) => Tenant(
+        id: j['id'],
+        propertyId: j['propertyId'] ?? '',
+        name: j['name'] ?? '',
+        phone: j['phone'] ?? '',
+        email: j['email'] ?? '',
+        notes: j['notes'] ?? '',
+      );
+}
+
+// ══════════════════════════════════════════════
+// 8. LEASE
+// ══════════════════════════════════════════════
+class Lease {
+  final String id;
+  String propertyId;
+  DateTime startDate;
+  DateTime endDate;
+  double monthlyRent;
+  String notes;
+
+  Lease({
+    required this.id,
+    required this.propertyId,
+    required this.startDate,
+    required this.endDate,
+    this.monthlyRent = 0,
+    this.notes = '',
+  });
+
+  int get daysLeft => endDate.difference(DateTime.now()).inDays;
+  bool get isExpired => endDate.isBefore(DateTime.now());
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'propertyId': propertyId,
+        'startDate': startDate.toIso8601String(),
+        'endDate': endDate.toIso8601String(),
+        'monthlyRent': monthlyRent,
+        'notes': notes,
+      };
+
+  factory Lease.fromJson(Map<String, dynamic> j) => Lease(
+        id: j['id'],
+        propertyId: j['propertyId'] ?? '',
+        startDate: DateTime.parse(j['startDate']),
+        endDate: DateTime.parse(j['endDate']),
+        monthlyRent: ((j['monthlyRent'] ?? 0) as num).toDouble(),
+        notes: j['notes'] ?? '',
+      );
+}
+
+// ══════════════════════════════════════════════
+// 9. SECURITY DEPOSIT LEDGER ENTRY
+// type: received | returned | deduction
+// ══════════════════════════════════════════════
+class DepositEntry {
+  final String id;
+  String propertyId;
+  String type;
+  double amount;
+  DateTime date;
+  String reason;
+
+  DepositEntry({
+    required this.id,
+    required this.propertyId,
+    required this.type,
+    required this.amount,
+    required this.date,
+    this.reason = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'propertyId': propertyId,
+        'type': type,
+        'amount': amount,
+        'date': date.toIso8601String(),
+        'reason': reason,
+      };
+
+  factory DepositEntry.fromJson(Map<String, dynamic> j) => DepositEntry(
+        id: j['id'],
+        propertyId: j['propertyId'] ?? '',
+        type: j['type'] ?? 'received',
+        amount: ((j['amount'] ?? 0) as num).toDouble(),
+        date: DateTime.parse(j['date']),
+        reason: j['reason'] ?? '',
       );
 }

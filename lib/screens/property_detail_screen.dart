@@ -10,6 +10,7 @@ import 'properties_screen.dart';
 import 'new_inspection_screen.dart';
 import 'inspection_run_screen.dart';
 import 'paywall_screen.dart';
+import 'tenant_tab.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
   final Property property;
@@ -31,7 +32,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
   void initState() {
     super.initState();
     _property = widget.property;
-    _tab = TabController(length: 3, vsync: this);
+    _tab = TabController(length: 4, vsync: this);
     _refresh();
   }
 
@@ -102,6 +103,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
             Tab(text: 'Rent'),
             Tab(text: 'Expenses'),
             Tab(text: 'Inspections'),
+            Tab(text: 'Tenant'),
           ],
         ),
       ),
@@ -130,6 +132,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
                     builder: (_) => NewInspectionScreen(propertyId: _property.id)));
                 _refresh();
               }),
+          PropertyTenantTab(property: _property),
         ],
       ),
     );
@@ -173,9 +176,13 @@ class _RentTab extends StatelessWidget {
             : const Color(0xFFDC2626);
     final statusLabel = p.status == PaymentStatus.paid
         ? 'Paid'
-        : p.status == PaymentStatus.late
-            ? 'Late'
-            : 'Missed';
+        : p.isPartial
+            ? 'Partial'
+            : p.status == PaymentStatus.late
+                ? 'Late'
+                : p.dueDate.isAfter(DateTime.now())
+                    ? 'Due'
+                    : 'Missed';
     return Dismissible(
       key: Key(p.id),
       direction: DismissDirection.endToStart,
@@ -213,7 +220,10 @@ class _RentTab extends StatelessWidget {
                         color: Color(0xFF111827)),
                   ),
                   Text(
-                    'Due ${DateFormat('MMM d').format(p.dueDate)}',
+                    'Due ${DateFormat('MMM d').format(p.dueDate)}'
+                    '${p.received > 0 ? '  •  ${p.method}' : ''}'
+                    '${p.isPartial ? '  •  balance \$${p.balance.toStringAsFixed(0)}' : ''}'
+                    '${p.lateFee > 0 ? '  •  late fee \$${p.lateFee.toStringAsFixed(0)}' : ''}',
                     style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -226,7 +236,7 @@ class _RentTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '\$${p.amount.toStringAsFixed(0)}',
+                  '\$${p.totalDue.toStringAsFixed(0)}',
                   style: const TextStyle(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.w700,
@@ -559,6 +569,8 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
   PaymentStatus _status = PaymentStatus.paid;
   bool _saving = false;
   String? _receiptPhotoPath;
+  String _method = 'Cash';
+  final _receivedCtrl = TextEditingController();
 
   Future<void> _pickReceipt() async {
     if (!StorageService.isPro) {
@@ -619,14 +631,29 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
       return;
     }
     setState(() => _saving = true);
+    // Partial payment: money received is less than the rent. The month stays
+    // open (Late) and the balance is shown on the card.
+    double? receivedAmount;
+    var status = _status;
+    if (_status == PaymentStatus.paid) {
+      final r = double.tryParse(_receivedCtrl.text.trim());
+      if (r != null && r > 0 && r < amount) {
+        receivedAmount = r;
+        status = PaymentStatus.late;
+      }
+    }
+    final hasMoney = status == PaymentStatus.paid || receivedAmount != null;
     final p = RentPayment(
       id: const Uuid().v4(),
       propertyId: widget.propertyId,
       amount: amount,
       dueDate: _dueDate,
-      paidDate: _status == PaymentStatus.paid ? (_paidDate ?? DateTime.now()) : null,
-      status: _status,
+      paidDate: hasMoney ? (_paidDate ?? DateTime.now()) : null,
+      status: status,
       notes: _notesCtrl.text.trim(),
+      amountPaid: receivedAmount,
+      method: _method,
+      receiptPhotoPath: _receiptPhotoPath,
     );
     await StorageService.savePayment(p);
     if (mounted) Navigator.of(context).pop(true);
@@ -692,6 +719,25 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
               label: Text(
                   'Paid on: ${fmt.format(_paidDate ?? DateTime.now())}',
                   style: const TextStyle(fontFamily: 'Inter', fontSize: 13)),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _receivedCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                  labelText: 'Amount received (leave empty if in full)',
+                  hintText: 'Partial payment, e.g. 800'),
+              style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _method,
+              decoration: const InputDecoration(labelText: 'Payment method'),
+              items: kPaymentMethods
+                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                  .toList(),
+              onChanged: (v) => setState(() => _method = v ?? 'Cash'),
             ),
           ],
           const SizedBox(height: 12),
@@ -759,6 +805,13 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   String? _receiptPhotoPath;
 
   Future<void> _pickReceipt() async {
+    if (!StorageService.isPro) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PaywallScreen()),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
     final picker = ImagePicker();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,

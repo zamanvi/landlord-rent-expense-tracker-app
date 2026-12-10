@@ -9,6 +9,9 @@ class StorageService {
   static const _paymentsBox    = 'rent_payments';
   static const _expensesBox    = 'expenses';
   static const _settingsBox    = 'settings';
+  static const _tenantsBox     = 'tenants';
+  static const _leasesBox      = 'leases';
+  static const _depositsBox    = 'deposits';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -18,6 +21,9 @@ class StorageService {
     await Hive.openBox(_paymentsBox);
     await Hive.openBox(_expensesBox);
     await Hive.openBox(_settingsBox);
+    await Hive.openBox(_tenantsBox);
+    await Hive.openBox(_leasesBox);
+    await Hive.openBox(_depositsBox);
     await _seedDefaultTemplates();
   }
 
@@ -27,6 +33,9 @@ class StorageService {
   static Box get _payments    => Hive.box(_paymentsBox);
   static Box get _expenses    => Hive.box(_expensesBox);
   static Box get _settings    => Hive.box(_settingsBox);
+  static Box get _tenants     => Hive.box(_tenantsBox);
+  static Box get _leases      => Hive.box(_leasesBox);
+  static Box get _deposits    => Hive.box(_depositsBox);
 
   // ─── DEFAULT TEMPLATES ───────────────────────
   static Future<void> _seedDefaultTemplates() async {
@@ -123,6 +132,60 @@ class StorageService {
 
   static Future<void> deleteExpense(String id) => _expenses.delete(id);
 
+  // ─── TENANTS ─────────────────────────────────
+  static List<Tenant> getTenants({String? propertyId}) {
+    final all = _tenants.values
+        .map((e) => Tenant.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    if (propertyId != null) {
+      return all.where((t) => t.propertyId == propertyId).toList();
+    }
+    return all;
+  }
+
+  static Future<void> saveTenant(Tenant t) => _tenants.put(t.id, t.toJson());
+  static Future<void> deleteTenant(String id) => _tenants.delete(id);
+
+  // ─── LEASES ──────────────────────────────────
+  static List<Lease> getLeases({String? propertyId}) {
+    final all = _leases.values
+        .map((e) => Lease.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList()
+      ..sort((a, b) => b.endDate.compareTo(a.endDate));
+    if (propertyId != null) {
+      return all.where((l) => l.propertyId == propertyId).toList();
+    }
+    return all;
+  }
+
+  static Future<void> saveLease(Lease l) => _leases.put(l.id, l.toJson());
+  static Future<void> deleteLease(String id) => _leases.delete(id);
+
+  // ─── SECURITY DEPOSITS ───────────────────
+  static List<DepositEntry> getDeposits({String? propertyId}) {
+    final all = _deposits.values
+        .map((e) => DepositEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    if (propertyId != null) {
+      return all.where((d) => d.propertyId == propertyId).toList();
+    }
+    return all;
+  }
+
+  static Future<void> saveDeposit(DepositEntry d) =>
+      _deposits.put(d.id, d.toJson());
+  static Future<void> deleteDeposit(String id) => _deposits.delete(id);
+
+  /// Deposit still held for a property: received minus returned and deductions.
+  static double depositHeld(String propertyId) {
+    double held = 0;
+    for (final d in getDeposits(propertyId: propertyId)) {
+      held += d.type == 'received' ? d.amount : -d.amount;
+    }
+    return held;
+  }
+
   // ─── BRANDING ────────────────────────────────
   static BrandingSettings getBranding() {
     final raw = _settings.get('branding');
@@ -149,6 +212,62 @@ class StorageService {
   static ValueListenable<Box> get appSettingsListenable =>
       _settings.listenable(keys: const ['app_settings']);
 
+  // ─── AUTO MONTHLY RENT (free) ────────────────
+  /// Makes sure every property has a rent entry for this month, and for next
+  /// month from the 25th on. Uses a fixed id, so running twice never duplicates.
+  static Future<int> generateMonthlyRent() async {
+    if (!getAppSettings().autoRent) return 0;
+    final now = DateTime.now();
+    final months = <DateTime>[DateTime(now.year, now.month, 1)];
+    if (now.day >= 25) months.add(DateTime(now.year, now.month + 1, 1));
+
+    final existing = _payments.keys.toSet();
+    int created = 0;
+    for (final p in getProperties()) {
+      if (p.monthlyRent <= 0) continue;
+      for (final m in months) {
+        final key =
+            'auto_${p.id}_${m.year}${m.month.toString().padLeft(2, '0')}';
+        if (existing.contains(key)) continue;
+        // Skip if the landlord already added an entry for that month by hand.
+        final manual = getPayments(propertyId: p.id).any((x) =>
+            x.dueDate.year == m.year && x.dueDate.month == m.month);
+        if (manual) continue;
+        final lastDay = DateTime(m.year, m.month + 1, 0).day;
+        final day = p.rentDueDayOfMonth.clamp(1, lastDay);
+        await savePayment(RentPayment(
+          id: key,
+          propertyId: p.id,
+          amount: p.monthlyRent,
+          dueDate: DateTime(m.year, m.month, day),
+          status: PaymentStatus.missed,
+        ));
+        created++;
+      }
+    }
+    return created;
+  }
+
+  // ─── LATE FEE RULES (Pro) ────────────────────
+  /// Adds the configured late fee to unpaid rent that is past its grace days.
+  static Future<int> applyLateFees() async {
+    final s = getAppSettings();
+    if (!s.isPro || s.lateFeeType == 'none' || s.lateFeeValue <= 0) return 0;
+    final cutoff = DateTime.now().subtract(Duration(days: s.graceDays));
+    int changed = 0;
+    for (final p in getPayments()) {
+      if (p.status == PaymentStatus.paid || p.lateFee > 0) continue;
+      if (!p.dueDate.isBefore(cutoff)) continue;
+      p.lateFee = s.lateFeeType == 'percent'
+          ? double.parse((p.amount * s.lateFeeValue / 100).toStringAsFixed(2))
+          : s.lateFeeValue;
+      p.status = PaymentStatus.late;
+      await savePayment(p);
+      changed++;
+    }
+    return changed;
+  }
+
   // ─── DASHBOARD SUMMARY ───────────────────────
   /// "Needs Attention": overdue payments + due in ≤7 days
   static List<RentPayment> getNeedsAttention() {
@@ -166,11 +285,11 @@ class StorageService {
     final now = DateTime.now();
     return getPayments()
         .where((p) =>
-            p.status == PaymentStatus.paid &&
+            p.received > 0 &&
             p.paidDate != null &&
             p.paidDate!.year == now.year &&
             p.paidDate!.month == now.month)
-        .fold(0.0, (sum, p) => sum + p.amount);
+        .fold(0.0, (sum, p) => sum + p.received);
   }
 
 
@@ -192,33 +311,49 @@ class StorageService {
     await _payments.clear();
     await _expenses.clear();
     await _inspections.clear();
+    await _tenants.clear();
+    await _leases.clear();
+    await _deposits.clear();
+
+    for (final t in (json['tenants'] as List? ?? [])) {
+      final x = Tenant.fromJson(Map<String, dynamic>.from(t as Map));
+      await _tenants.put(x.id, x.toJson());
+    }
+    for (final l in (json['leases'] as List? ?? [])) {
+      final x = Lease.fromJson(Map<String, dynamic>.from(l as Map));
+      await _leases.put(x.id, x.toJson());
+    }
+    for (final d in (json['deposits'] as List? ?? [])) {
+      final x = DepositEntry.fromJson(Map<String, dynamic>.from(d as Map));
+      await _deposits.put(x.id, x.toJson());
+    }
 
     // Restore properties
     final props = json['properties'] as List? ?? [];
     for (final p in props) {
       final prop = Property.fromJson(p as Map<String, dynamic>);
-      await _properties.put(prop.id, prop);
+      await _properties.put(prop.id, prop.toJson());
     }
 
     // Restore payments
     final payments = json['payments'] as List? ?? [];
     for (final p in payments) {
       final pay = RentPayment.fromJson(p as Map<String, dynamic>);
-      await _payments.put(pay.id, pay);
+      await _payments.put(pay.id, pay.toJson());
     }
 
     // Restore expenses
     final expenses = json['expenses'] as List? ?? [];
     for (final e in expenses) {
       final exp = Expense.fromJson(e as Map<String, dynamic>);
-      await _expenses.put(exp.id, exp);
+      await _expenses.put(exp.id, exp.toJson());
     }
 
     // Restore inspections
     final inspections = json['inspections'] as List? ?? [];
     for (final i in inspections) {
       final ins = Inspection.fromJson(i as Map<String, dynamic>);
-      await _inspections.put(ins.id, ins);
+      await _inspections.put(ins.id, ins.toJson());
     }
   }
 

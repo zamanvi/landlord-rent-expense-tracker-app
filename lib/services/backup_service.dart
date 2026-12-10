@@ -268,13 +268,17 @@ class BackupService {
       'payments': payments,
       'expenses': expenses,
       'inspections': inspections,
+      'tenants': StorageService.getTenants().map((t) => t.toJson()).toList(),
+      'leases': StorageService.getLeases().map((l) => l.toJson()).toList(),
+      'deposits':
+          StorageService.getDeposits().map((d) => d.toJson()).toList(),
       'settings': settings,
     };
   }
 
   static int _countRecords(Map<String, dynamic> data) {
     int total = 0;
-    for (final key in ['properties', 'payments', 'expenses', 'inspections']) {
+    for (final key in ['properties', 'payments', 'expenses', 'inspections', 'tenants', 'leases', 'deposits']) {
       final list = data[key];
       if (list is List) total += list.length;
     }
@@ -284,7 +288,7 @@ class BackupService {
   static Future<int> _restoreFromJson(Map<String, dynamic> json) async {
     int count = 0;
     await StorageService.restoreFromBackup(json);
-    for (final key in ['properties', 'payments', 'expenses', 'inspections']) {
+    for (final key in ['properties', 'payments', 'expenses', 'inspections', 'tenants', 'leases', 'deposits']) {
       final list = json[key];
       if (list is List) count += list.length;
     }

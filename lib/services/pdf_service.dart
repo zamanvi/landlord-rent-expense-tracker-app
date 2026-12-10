@@ -40,7 +40,7 @@ class PdfService {
     for (final prop in properties) {
       final payments = StorageService.getPayments(propertyId: prop.id)
           .where((p) =>
-              p.status == PaymentStatus.paid &&
+              p.received > 0 &&
               p.paidDate != null &&
               p.paidDate!.year == year)
           .toList();
@@ -49,7 +49,7 @@ class PdfService {
           .where((e) => e.date.year == year)
           .toList();
 
-      final totalRent = payments.fold(0.0, (s, p) => s + p.amount);
+      final totalRent = payments.fold(0.0, (s, p) => s + p.received);
       final totalExp  = expenses.fold(0.0, (s, e) => s + e.amount);
       final netIncome = totalRent - totalExp;
 
@@ -286,7 +286,7 @@ class PdfService {
         ...payments.map((p) => pw.TableRow(children: [
           _cell(font, _dateFmt.format(p.dueDate)),
           _cell(font, p.paidDate != null ? _dateFmt.format(p.paidDate!) : '—'),
-          _cell(font, _usd.format(p.amount), align: pw.TextAlign.right),
+          _cell(font, _usd.format(p.received), align: pw.TextAlign.right),
         ])),
         pw.TableRow(
           decoration: const pw.BoxDecoration(color: _lightGrey),
