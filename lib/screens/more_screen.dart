@@ -62,12 +62,22 @@ class _MoreScreenState extends State<MoreScreen> {
           const SizedBox(height: 8),
 
           // ── Reports ──────────────────────────
-          _sectionHeader('Reports & Export'),
+          _sectionHeader('Money & Reports'),
+          _menuItem(
+            context,
+            icon: Icons.table_chart_outlined,
+            iconColor: const Color(0xFF0F766E),
+            title: 'Rent Roll',
+            subtitle: 'Rent due versus collected, month by month',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RentRollScreen()),
+            ),
+          ),
           _menuItem(
             context,
             icon: Icons.bar_chart_rounded,
             iconColor: const Color(0xFF0F766E),
-            title: 'IRS Schedule E & PDF Export (Pro)',
+            title: 'Tax Summary & PDF Reports', pro: true,
             subtitle: 'Annual tax summary, rent receipts & PDF reports',
             onTap: () {
               if (!StorageService.isPro) {
@@ -82,19 +92,9 @@ class _MoreScreenState extends State<MoreScreen> {
 
           _menuItem(
             context,
-            icon: Icons.table_chart_outlined,
-            iconColor: const Color(0xFF0F766E),
-            title: 'Rent Roll',
-            subtitle: 'Rent due versus collected, month by month',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RentRollScreen()),
-            ),
-          ),
-          _menuItem(
-            context,
             icon: Icons.download_outlined,
             iconColor: const Color(0xFF0F766E),
-            title: 'Export CSV (Pro)',
+            title: 'Export CSV', pro: true,
             subtitle: 'Payments and expenses for your accountant',
             onTap: () {
               if (!StorageService.isPro) {
@@ -103,16 +103,6 @@ class _MoreScreenState extends State<MoreScreen> {
                 showCsvExportSheet(context);
               }
             },
-          ),
-          _menuItem(
-            context,
-            icon: Icons.tune_rounded,
-            iconColor: const Color(0xFF2563EB),
-            title: 'Automation',
-            subtitle: 'Auto rent, late fees, weekly backup',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AutomationScreen()),
-            ),
           ),
 
           const SizedBox(height: 8),
@@ -144,6 +134,16 @@ class _MoreScreenState extends State<MoreScreen> {
           _sectionHeader('Settings'),
           _menuItem(
             context,
+            icon: Icons.tune_rounded,
+            iconColor: const Color(0xFF2563EB),
+            title: 'Automation',
+            subtitle: 'Auto rent, late fees, weekly backup',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AutomationScreen()),
+            ),
+          ),
+          _menuItem(
+            context,
             icon: Icons.tune_outlined,
             iconColor: const Color(0xFF0F766E),
             title: 'App Settings',
@@ -166,7 +166,7 @@ class _MoreScreenState extends State<MoreScreen> {
             context,
             icon: Icons.business_outlined,
             iconColor: const Color(0xFF7C3AED),
-            title: 'Company Branding',
+            title: 'Company Branding', pro: true,
             subtitle: 'Logo, contact info & PDF terms',
             onTap: () {
               if (!StorageService.isPro) {
@@ -182,7 +182,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
           const SizedBox(height: 8),
           // ── About ─────────────────────────────
-          _sectionHeader('About'),
+          _sectionHeader('Help & About'),
           _menuItem(
             context,
             icon: Icons.info_outline_rounded,
@@ -314,6 +314,7 @@ class _MoreScreenState extends State<MoreScreen> {
     required String title,
     required String subtitle,
     required VoidCallback? onTap,
+    bool pro = false,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -347,9 +348,30 @@ class _MoreScreenState extends State<MoreScreen> {
               fontSize: 12,
               color: Color(0xFF6B7280)),
         ),
-        trailing: onTap != null
-            ? const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF))
-            : null,
+        trailing: onTap == null
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (pro && !StorageService.isPro)
+                    Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: kAmber.withAlpha(30),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text('PRO',
+                          style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: kAmber)),
+                    ),
+                  const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF)),
+                ],
+              ),
         onTap: onTap,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
