@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/models.dart';
+import 'notification_service.dart';
 import 'widget_service.dart';
 
 class StorageService {
@@ -138,6 +139,12 @@ class StorageService {
 
   static Future<void> savePayment(RentPayment p) async {
     await _payments.put(p.id, p.toJson());
+    // A paid month must not keep its reminder or overdue alert.
+    if (p.status == PaymentStatus.paid) {
+      try {
+        await NotificationService.cancelPaymentNotification(p.id);
+      } catch (_) {}
+    }
     WidgetService.updateWidget();
   }
 

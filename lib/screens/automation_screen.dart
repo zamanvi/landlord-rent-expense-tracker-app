@@ -81,6 +81,25 @@ class _AutomationScreenState extends State<AutomationScreen> {
 
   Future<void> _toggleLock(bool on) async {
     if (on) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Before you set a PIN'),
+          content: const Text(
+              'If you forget the PIN, the only way back in is to reinstall '
+              'the app, which erases data on this phone. Make a Google Drive '
+              'backup first (Backup & Restore).'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('I understand')),
+          ],
+        ),
+      );
+      if (go != true) return;
       final a = await _askPin('Choose a PIN');
       if (a == null || !RegExp(r'^\d{4,6}$').hasMatch(a)) {
         if (a != null && mounted) {
