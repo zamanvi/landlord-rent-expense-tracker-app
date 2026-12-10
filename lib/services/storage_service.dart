@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/models.dart';
+import 'widget_service.dart';
 
 class StorageService {
   static const _templatesBox   = 'templates';
@@ -110,10 +111,15 @@ class StorageService {
     return all;
   }
 
-  static Future<void> savePayment(RentPayment p) =>
-      _payments.put(p.id, p.toJson());
+  static Future<void> savePayment(RentPayment p) async {
+    await _payments.put(p.id, p.toJson());
+    WidgetService.updateWidget();
+  }
 
-  static Future<void> deletePayment(String id) => _payments.delete(id);
+  static Future<void> deletePayment(String id) async {
+    await _payments.delete(id);
+    WidgetService.updateWidget();
+  }
 
   // ─── EXPENSES ────────────────────────────────
   static List<Expense> getExpenses({String? propertyId}) {

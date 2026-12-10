@@ -35,6 +35,7 @@ void main() async {
   try {
     await StorageService.generateMonthlyRent();
     await StorageService.applyLateFees();
+    await WidgetService.updateWidget();
   } catch (e) {
     debugPrint('Rent automation failed: $e');
   }

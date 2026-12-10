@@ -20,14 +20,10 @@ class WidgetService {
         return p.dueDate.month == now.month && p.dueDate.year == now.year;
       }).toList();
 
-      final totalDue  = thisMonth.fold(0.0, (s, p) => s + p.amount);
-      final totalPaid = thisMonth
-          .where((p) => p.isPaid)
-          .fold(0.0, (s, p) => s + p.amount);
+      final totalDue  = thisMonth.fold(0.0, (s, p) => s + p.totalDue);
+      final totalPaid = thisMonth.fold(0.0, (s, p) => s + p.received);
       final overdue   = payments
-          .where((p) =>
-              !p.isPaid &&
-              p.dueDate.isBefore(now))
+          .where((p) => p.balance > 0.009 && p.dueDate.isBefore(now))
           .length;
 
       await HomeWidget.saveWidgetData<String>(
