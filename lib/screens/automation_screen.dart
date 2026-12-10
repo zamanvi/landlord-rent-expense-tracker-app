@@ -234,16 +234,21 @@ class _AutomationScreenState extends State<AutomationScreen> {
               ),
             ),
           ),
-          _section('SECURITY'),
-          Card(
-            child: SwitchListTile(
-              title: const Text('App lock (PIN)'),
-              subtitle: const Text(
-                  'Ask for a PIN when the app opens and after a minute in the background.'),
-              value: _s.appLockEnabled,
-              onChanged: _toggleLock,
+          // PIN setup is retired for now (no reset path). The switch stays
+          // only for people who already turned the lock on, so they can turn
+          // it off. New users never see it.
+          if (_s.appLockEnabled) ...[
+            _section('SECURITY'),
+            Card(
+              child: SwitchListTile(
+                title: const Text('App lock (PIN)'),
+                subtitle: const Text(
+                    'PIN lock is being retired. Turn it off with your PIN.'),
+                value: _s.appLockEnabled,
+                onChanged: _toggleLock,
+              ),
             ),
-          ),
+          ],
           _section('BACKUP  (PRO)'),
           Card(
             child: Column(
