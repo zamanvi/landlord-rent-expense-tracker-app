@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
+import 'properties_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -371,16 +372,32 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: const Center(
-          child: Text(
-            'No recent payments yet.\nAdd a property to get started.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: Color(0xFF9CA3AF),
-              height: 1.6,
-            ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'No recent payments yet.\nAdd a property to get started.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: Color(0xFF9CA3AF),
+                  height: 1.6,
+                ),
+              ),
+              if (StorageService.propertyCount == 0) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Property'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const AddPropertyScreen()),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       );

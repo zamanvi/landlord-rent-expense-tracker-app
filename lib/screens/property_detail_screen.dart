@@ -634,6 +634,20 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
   String _method = 'Cash';
   final _receivedCtrl = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    // Start from the property's monthly rent; the landlord can still change it.
+    final rent = StorageService.getProperties()
+        .where((p) => p.id == widget.propertyId)
+        .map((p) => p.monthlyRent)
+        .firstOrNull;
+    if (rent != null && rent > 0) {
+      _amountCtrl.text =
+          rent == rent.roundToDouble() ? rent.toStringAsFixed(0) : rent.toStringAsFixed(2);
+    }
+  }
+
   Future<void> _pickReceipt() async {
     if (!StorageService.isPro) {
       await Navigator.of(context).push(

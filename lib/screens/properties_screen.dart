@@ -288,6 +288,26 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if ((double.tryParse(_rentCtrl.text.trim()) ?? 0) <= 0) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('No monthly rent'),
+          content: const Text(
+              'Without a monthly rent, rent entries are not created '
+              'automatically for this property. Save anyway?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Add rent')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save anyway')),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
     setState(() => _saving = true);
     final p = Property(
       id: widget.existing?.id ?? const Uuid().v4(),

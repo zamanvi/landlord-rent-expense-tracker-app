@@ -464,7 +464,12 @@ class Lease {
     this.notes = '',
   });
 
-  int get daysLeft => endDate.difference(DateTime.now()).inDays;
+  int get daysLeft {
+    final n = DateTime.now();
+    return DateTime(endDate.year, endDate.month, endDate.day)
+        .difference(DateTime(n.year, n.month, n.day))
+        .inDays;
+  }
   bool get isExpired => endDate.isBefore(DateTime.now());
 
   Map<String, dynamic> toJson() => {

@@ -67,7 +67,7 @@ class _MoreScreenState extends State<MoreScreen> {
             context,
             icon: Icons.bar_chart_rounded,
             iconColor: const Color(0xFF0F766E),
-            title: 'IRS Schedule E & PDF Export',
+            title: 'IRS Schedule E & PDF Export (Pro)',
             subtitle: 'Annual tax summary, rent receipts & PDF reports',
             onTap: () {
               if (!StorageService.isPro) {

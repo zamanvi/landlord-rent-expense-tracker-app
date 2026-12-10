@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -88,8 +89,35 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   String _pin = '';
   bool _wrong = false;
+  int _fails = 0;
+  int _waitSeconds = 0;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// After 5 wrong PINs the keypad pauses for 30 seconds.
+  void _startWait() {
+    _waitSeconds = 30;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => _waitSeconds--);
+      if (_waitSeconds <= 0) {
+        t.cancel();
+        setState(() => _fails = 0);
+      }
+    });
+  }
 
   void _tap(String d) {
+    if (_waitSeconds > 0) return;
     if (_pin.length >= 6) return;
     setState(() {
       _pin += d;
@@ -101,6 +129,8 @@ class _LockScreenState extends State<LockScreen> {
       setState(() {
         _pin = '';
         _wrong = true;
+        _fails++;
+        if (_fails >= 5) _startWait();
       });
     }
   }
@@ -159,10 +189,15 @@ class _LockScreenState extends State<LockScreen> {
                 ),
                 SizedBox(
                   height: 28,
-                  child: _wrong
-                      ? const Text('Wrong PIN',
-                          style: TextStyle(color: Color(0xFFDC2626)))
-                      : null,
+                  child: _waitSeconds > 0
+                      ? Text('Too many tries. Wait $_waitSeconds s',
+                          style: const TextStyle(color: Color(0xFFDC2626)))
+                      : _wrong
+                          ? const Text('Wrong PIN',
+                              style: TextStyle(color: Color(0xFFDC2626)))
+                          : Text('4 to 6 digits',
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade500)),
                 ),
                 for (final row in const [
                   ['1', '2', '3'],
