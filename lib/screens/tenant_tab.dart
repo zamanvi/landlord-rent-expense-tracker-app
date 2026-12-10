@@ -196,14 +196,21 @@ class _PropertyTenantTabState extends State<PropertyTenantTab> {
           title: const Text('Deposit Entry'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'received', label: Text('Received')),
-                  ButtonSegment(value: 'returned', label: Text('Returned')),
-                  ButtonSegment(value: 'deduction', label: Text('Deduct')),
+              // Chips wrap to a second line instead of cutting words in half.
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final o in const [
+                    ['received', 'Received'],
+                    ['returned', 'Returned'],
+                    ['deduction', 'Deduction'],
+                  ])
+                    ChoiceChip(
+                      label: Text(o[1]),
+                      selected: type == o[0],
+                      onSelected: (_) => setD(() => type = o[0]),
+                    ),
                 ],
-                selected: {type},
-                onSelectionChanged: (s) => setD(() => type = s.first),
               ),
               TextField(
                 controller: amount,
