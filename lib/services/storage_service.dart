@@ -93,10 +93,16 @@ class StorageService {
       .map((e) => Property.fromJson(Map<String, dynamic>.from(e)))
       .toList();
 
+  /// Bumped after any rent, expense or property change so screens kept alive
+  /// in the bottom tabs (like Payments) can reload their lists.
+  static final ValueNotifier<int> dataChanged = ValueNotifier<int>(0);
+  static void _changed() => dataChanged.value++;
+
   static Future<void> saveProperty(Property p) async {
     await _properties.put(p.id, p.toJson());
     // A new or edited property gets this month's rent entry right away.
     await generateMonthlyRent();
+    _changed();
   }
 
   /// Deletes a property and everything that belongs to it.
@@ -121,6 +127,7 @@ class StorageService {
     }
     await _properties.delete(id);
     WidgetService.updateWidget();
+    _changed();
   }
 
   static int get propertyCount => _properties.length;
@@ -146,11 +153,13 @@ class StorageService {
       } catch (_) {}
     }
     WidgetService.updateWidget();
+    _changed();
   }
 
   static Future<void> deletePayment(String id) async {
     await _payments.delete(id);
     WidgetService.updateWidget();
+    _changed();
   }
 
   // ─── EXPENSES ────────────────────────────────
@@ -165,10 +174,15 @@ class StorageService {
     return all;
   }
 
-  static Future<void> saveExpense(Expense e) =>
-      _expenses.put(e.id, e.toJson());
+  static Future<void> saveExpense(Expense e) async {
+    await _expenses.put(e.id, e.toJson());
+    _changed();
+  }
 
-  static Future<void> deleteExpense(String id) => _expenses.delete(id);
+  static Future<void> deleteExpense(String id) async {
+    await _expenses.delete(id);
+    _changed();
+  }
 
   // ─── TENANTS ─────────────────────────────────
   static List<Tenant> getTenants({String? propertyId}) {

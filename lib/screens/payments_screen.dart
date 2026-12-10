@@ -30,11 +30,13 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tab = TabController(length: 2, vsync: this);
+    StorageService.dataChanged.addListener(_refresh);
     _refresh();
   }
 
   @override
   void dispose() {
+    StorageService.dataChanged.removeListener(_refresh);
     WidgetsBinding.instance.removeObserver(this);
     _tab.dispose();
     _searchCtrl.dispose();
