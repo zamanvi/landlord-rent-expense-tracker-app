@@ -58,6 +58,9 @@ jobs:
           # https://github.com/gradle/gradle/issues/27940
           printf '%s\n' 'org.gradle.configuration-cache=false' >> android/gradle.properties
 
+      - name: Enable core library desugaring
+        run: python3 .github/scripts/patch_desugar.py
+
       - name: Add home screen widget
         run: python3 .github/scripts/add_widget.py
 
