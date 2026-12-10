@@ -75,7 +75,8 @@ class _AutomationScreenState extends State<AutomationScreen> {
         ],
       ),
     );
-    c.dispose();
+    // Not disposed here: the dialog is still animating out and its TextField
+    // would hit a framework assertion. The controller is garbage collected.
     return r;
   }
 

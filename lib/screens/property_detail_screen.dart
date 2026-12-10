@@ -65,67 +65,14 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
 
   /// Tap a rent entry to record the money received (full or partial).
   Future<void> _markPaid(RentPayment p) async {
-    final amount = TextEditingController(
-        text: (p.balance > 0 ? p.balance : p.totalDue).toStringAsFixed(2));
-    String method = p.method;
-    DateTime date = p.paidDate ?? DateTime.now();
-    final ok = await showDialog<bool>(
+    final result = await showDialog<_PaidResult>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text(DateFormat('MMMM y').format(p.dueDate)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Due \$${p.totalDue.toStringAsFixed(2)}'
-                  '${p.received > 0 ? '  •  received \$${p.received.toStringAsFixed(2)}' : ''}'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: amount,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration:
-                    const InputDecoration(labelText: 'Amount received now (\$)'),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: method,
-                decoration: const InputDecoration(labelText: 'Method'),
-                items: kPaymentMethods
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                    .toList(),
-                onChanged: (v) => setD(() => method = v ?? 'Cash'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () async {
-                  final d = await showDatePicker(
-                      context: ctx,
-                      initialDate: date,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2035));
-                  if (d != null) setD(() => date = d);
-                },
-                child: Text('Paid on ${DateFormat('MMM d, y').format(date)}'),
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Save')),
-          ],
-        ),
-      ),
+      builder: (ctx) => _MarkPaidDialog(payment: p),
     );
-    final now = double.tryParse(amount.text.trim()) ?? 0;
-    amount.dispose();
-    if (ok != true || now <= 0) return;
-    final total = p.received + now;
-    p.method = method;
-    p.paidDate = date;
+    if (result == null || result.amount <= 0) return;
+    final total = p.received + result.amount;
+    p.method = result.method;
+    p.paidDate = result.date;
     if (total + 0.009 >= p.totalDue) {
       p.status = PaymentStatus.paid;
       p.amountPaid = null;
@@ -1051,6 +998,101 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _PaidResult {
+  final double amount;
+  final String method;
+  final DateTime date;
+  const _PaidResult(this.amount, this.method, this.date);
+}
+
+/// Owns its own controller so it is disposed together with the dialog route.
+class _MarkPaidDialog extends StatefulWidget {
+  final RentPayment payment;
+  const _MarkPaidDialog({required this.payment});
+
+  @override
+  State<_MarkPaidDialog> createState() => _MarkPaidDialogState();
+}
+
+class _MarkPaidDialogState extends State<_MarkPaidDialog> {
+  late final TextEditingController _amount;
+  late String _method;
+  late DateTime _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.payment;
+    _amount = TextEditingController(
+        text: (p.balance > 0 ? p.balance : p.totalDue).toStringAsFixed(2));
+    _method = kPaymentMethods.contains(p.method) ? p.method : 'Cash';
+    _date = p.paidDate ?? DateTime.now();
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.payment;
+    return AlertDialog(
+      title: Text(DateFormat('MMMM y').format(p.dueDate)),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Due \$${p.totalDue.toStringAsFixed(2)}'
+              '${p.received > 0 ? '  \u2022  received \$${p.received.toStringAsFixed(2)}' : ''}'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _amount,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+                labelText: 'Amount received now (\$)'),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: _method,
+            decoration: const InputDecoration(labelText: 'Method'),
+            items: kPaymentMethods
+                .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                .toList(),
+            onChanged: (v) => setState(() => _method = v ?? 'Cash'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () async {
+              final d = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2035));
+              if (d != null) setState(() => _date = d);
+            },
+            child: Text('Paid on ${DateFormat('MMM d, y').format(_date)}'),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _PaidResult(
+                double.tryParse(_amount.text.trim()) ?? 0, _method, _date),
+          ),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
