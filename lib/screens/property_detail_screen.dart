@@ -141,6 +141,8 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
                   .where((p) => p.id == _property.id)
                   .firstOrNull;
               if (updated != null) setState(() => _property = updated);
+              // Saving a property can create this month's rent entry.
+              if (mounted) _refresh();
             },
           ),
         ],
