@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../main.dart';
 import '../services/storage_service.dart';
 import 'reports_screen.dart';
@@ -17,6 +18,23 @@ class MoreScreen extends StatefulWidget {
 }
 
 class _MoreScreenState extends State<MoreScreen> {
+  static const _privacyUrl =
+      'https://zamanvi.github.io/move-in-move-out-inspection/privacy-policy.html';
+  static const _termsUrl =
+      'https://zamanvi.github.io/move-in-move-out-inspection/terms.html';
+  static const _manageSubscriptionUrl =
+      'https://play.google.com/store/account/subscriptions';
+  static const _supportEmail = 'norozzaman996@gmail.com';
+
+  Future<void> _openUrl(Uri uri) async {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the link.')),
+      );
+    }
+  }
+
   Future<void> _openPaywall() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const PaywallScreen()),
@@ -141,7 +159,7 @@ class _MoreScreenState extends State<MoreScreen> {
             iconColor: Colors.grey.shade600,
             title: 'Privacy Policy',
             subtitle: 'How we handle your data',
-            onTap: () {},
+            onTap: () => _openUrl(Uri.parse(_privacyUrl)),
           ),
           _menuItem(
             context,
@@ -149,7 +167,27 @@ class _MoreScreenState extends State<MoreScreen> {
             iconColor: Colors.grey.shade600,
             title: 'Terms of Service',
             subtitle: 'Terms & conditions',
-            onTap: () {},
+            onTap: () => _openUrl(Uri.parse(_termsUrl)),
+          ),
+          _menuItem(
+            context,
+            icon: Icons.mail_outline_rounded,
+            iconColor: Colors.grey.shade600,
+            title: 'Contact Support',
+            subtitle: _supportEmail,
+            onTap: () => _openUrl(Uri(
+              scheme: 'mailto',
+              path: _supportEmail,
+              queryParameters: {'subject': 'Landlord app support'},
+            )),
+          ),
+          _menuItem(
+            context,
+            icon: Icons.credit_card_outlined,
+            iconColor: Colors.grey.shade600,
+            title: 'Manage Subscription',
+            subtitle: 'Change or cancel in Google Play',
+            onTap: () => _openUrl(Uri.parse(_manageSubscriptionUrl)),
           ),
         ],
       ),
