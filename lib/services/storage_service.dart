@@ -156,7 +156,18 @@ class StorageService {
     _changed();
   }
 
+  static const _skippedAutoKey = 'skipped_auto_rent';
+  static Set<String> get _skippedAuto =>
+      ((_settings.get(_skippedAutoKey) as List?)?.cast<String>() ??
+              const <String>[])
+          .toSet();
+
   static Future<void> deletePayment(String id) async {
+    // An auto-made entry that the landlord deletes must not come back at the
+    // next app start, so its id is remembered.
+    if (id.startsWith('auto_')) {
+      await _settings.put(_skippedAutoKey, (_skippedAuto..add(id)).toList());
+    }
     await _payments.delete(id);
     WidgetService.updateWidget();
     _changed();
@@ -274,13 +285,14 @@ class StorageService {
     if (now.day >= 25) months.add(DateTime(now.year, now.month + 1, 1));
 
     final existing = _payments.keys.toSet();
+    final skipped = _skippedAuto;
     int created = 0;
     for (final p in getProperties()) {
       if (p.monthlyRent <= 0) continue;
       for (final m in months) {
         final key =
             'auto_${p.id}_${m.year}${m.month.toString().padLeft(2, '0')}';
-        if (existing.contains(key)) continue;
+        if (existing.contains(key) || skipped.contains(key)) continue;
         // Skip if the landlord already added an entry for that month by hand.
         final manual = getPayments(propertyId: p.id).any((x) =>
             x.dueDate.year == m.year && x.dueDate.month == m.month);

@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
+import '../utils/format.dart';
 import 'properties_screen.dart';
+import 'property_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,8 +19,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   List<RentPayment> _recentPaid     = [];
   double _monthlyRent     = 0;
   double _monthlyExpenses = 0;
-  int    _propertyCount   = 0;
-  int    _inspectionCount = 0;
+  double _toCollect       = 0;
+  double _overdueTotal    = 0;
 
   @override
   void initState() {
@@ -46,8 +48,17 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _needsAttention  = StorageService.getNeedsAttention();
       _monthlyRent     = StorageService.getMonthlyRentCollected();
       _monthlyExpenses = StorageService.getMonthlyExpenses();
-      _propertyCount   = StorageService.propertyCount;
-      _inspectionCount = StorageService.getInspections().length;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monthEnd = DateTime(now.year, now.month + 1, 1);
+      final unpaid = StorageService.getPayments()
+          .where((p) => p.status != PaymentStatus.paid && p.balance > 0.009);
+      _toCollect = unpaid
+          .where((p) => p.dueDate.isBefore(monthEnd))
+          .fold(0.0, (s, p) => s + p.balance);
+      _overdueTotal = unpaid
+          .where((p) => p.dueDate.isBefore(today))
+          .fold(0.0, (s, p) => s + p.balance);
       _recentPaid      = StorageService.getPayments()
           .where((p) => p.status == PaymentStatus.paid)
           .take(5)
@@ -136,8 +147,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   color: kAmber,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
-                  'FREE',
+                child: Text(
+                  StorageService.isPro ? 'PRO' : 'FREE',
                   style: TextStyle(
                     fontFamily: 'Inter',
                     color: Colors.white,
@@ -166,31 +177,32 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   // ── 2×2 Summary Grid ─────────────────────────
   Widget _buildSummaryGrid() {
-    final fmt = NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0);
     final cards = [
       _SummaryCard(
         label: 'Rent Collected',
-        value: fmt.format(_monthlyRent),
+        value: money(_monthlyRent),
         icon: Icons.attach_money_rounded,
         color: kPrimary,
       ),
       _SummaryCard(
         label: 'Expenses',
-        value: fmt.format(_monthlyExpenses),
+        value: money(_monthlyExpenses),
         icon: Icons.receipt_outlined,
         color: const Color(0xFFDC2626),
       ),
       _SummaryCard(
-        label: 'Properties',
-        value: '$_propertyCount',
-        icon: Icons.apartment_rounded,
-        color: const Color(0xFF7C3AED),
+        label: 'Still to Collect',
+        value: money(_toCollect),
+        icon: Icons.schedule_rounded,
+        color: const Color(0xFF0369A1),
       ),
       _SummaryCard(
-        label: 'Inspections',
-        value: '$_inspectionCount',
-        icon: Icons.checklist_rounded,
-        color: const Color(0xFF0369A1),
+        label: 'Overdue',
+        value: money(_overdueTotal),
+        icon: Icons.warning_amber_rounded,
+        color: _overdueTotal > 0
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF6B7280),
       ),
     ];
 
@@ -291,13 +303,18 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // ── Needs Attention list ──────────────────────
   Widget _buildAttentionList() {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    String days(int n) => n == 1 ? '1 day' : '$n days';
     return Column(
       children: _needsAttention.map((p) {
-        final isOverdue = p.dueDate.isBefore(now);
+        final isOverdue = p.dueDate.isBefore(today);
         final color = isOverdue ? const Color(0xFFDC2626) : kAmber;
+        final dueIn = p.dueDate.difference(today).inDays;
         final label = isOverdue
-            ? 'Overdue ${_daysAgo(p.dueDate)} days'
-            : 'Due in ${p.dueDate.difference(now).inDays} days';
+            ? 'Overdue ${days(_daysAgo(p.dueDate))}'
+            : dueIn == 0
+                ? 'Due today'
+                : 'Due in ${days(dueIn)}';
         final prop = StorageService.getProperties()
             .where((pr) => pr.id == p.propertyId)
             .firstOrNull;
@@ -346,14 +363,37 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   ],
                 ),
               ),
-              Text(
-                '\$${p.amount.toStringAsFixed(0)}',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: Color(0xFF111827),
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money(p.balance),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 32,
+                    child: FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          textStyle: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                      onPressed: () async {
+                        if (await showMarkPaid(context, p) && mounted) {
+                          _refresh();
+                        }
+                      },
+                      child: const Text('Mark paid'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -376,8 +416,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'No recent payments yet.\nAdd a property to get started.',
+              Text(
+                StorageService.propertyCount == 0
+                    ? 'No recent payments yet.\nAdd a property to get started.'
+                    : 'No payments recorded yet.\nWhen you mark rent as paid, it shows here.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
@@ -454,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 ),
               ),
               Text(
-                '\$${p.amount.toStringAsFixed(0)}',
+                money(p.amount),
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontWeight: FontWeight.w700,

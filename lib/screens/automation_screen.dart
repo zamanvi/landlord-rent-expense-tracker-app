@@ -148,7 +148,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
     final pro = StorageService.isPro;
     final last = _s.lastBackupDate;
     return Scaffold(
-      appBar: AppBar(title: const Text('Automation & Security')),
+      appBar: AppBar(title: const Text('Automation')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

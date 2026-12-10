@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
+import 'property_detail_screen.dart';
+import '../utils/format.dart';
 
 class PaymentsScreen extends StatefulWidget {
   const PaymentsScreen({super.key});
@@ -165,6 +167,53 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         ),
       );
 
+  /// Quick add from this tab: choose the property, then the same sheets
+  /// that the property screen uses.
+  Future<void> _quickAdd(bool rent) async {
+    if (_properties.isEmpty) return;
+    String? id;
+    if (_properties.length == 1) {
+      id = _properties.first.id;
+    } else {
+      id = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Choose property',
+                    style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16)),
+              ),
+              for (final p in _properties)
+                ListTile(
+                  leading: const Icon(Icons.apartment_rounded),
+                  title: Text(p.nickname),
+                  onTap: () => Navigator.pop(ctx, p.id),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (id == null || !mounted) return;
+    final propertyId = id;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => rent
+          ? AddRentPaymentSheet(propertyId: propertyId)
+          : AddExpenseSheet(propertyId: propertyId),
+    );
+    if (saved == true && mounted) _refresh();
+  }
+
   String _propName(String propertyId) => _properties
       .where((p) => p.id == propertyId)
       .firstOrNull
@@ -191,6 +240,22 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           tabs: const [Tab(text: 'Rent'), Tab(text: 'Expenses')],
         ),
       ),
+      floatingActionButton: _properties.isEmpty
+          ? null
+          : ListenableBuilder(
+              listenable: _tab,
+              builder: (_, __) {
+                final rent = _tab.index == 0;
+                return FloatingActionButton.extended(
+                  backgroundColor: kPrimary,
+                  foregroundColor: Colors.white,
+                  onPressed: () => _quickAdd(rent),
+                  icon: const Icon(Icons.add),
+                  label: Text(rent ? 'Add Payment' : 'Add Expense',
+                      style: const TextStyle(
+                          fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+                );
+              }),
       body: Column(
         children: [
           Container(
@@ -199,15 +264,15 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                _summaryChip('Collected', '\$${totalRent.toStringAsFixed(0)}',
+                _summaryChip('Collected', money(totalRent),
                     kPrimary),
                 const SizedBox(width: 10),
-                _summaryChip('Expenses', '\$${totalExp.toStringAsFixed(0)}',
+                _summaryChip('Expenses', money(totalExp),
                     const Color(0xFFDC2626)),
                 const SizedBox(width: 10),
                 _summaryChip(
                     'Net',
-                    '\$${net.toStringAsFixed(0)}',
+                    money(net),
                     net >= 0
                         ? kPrimary
                         : const Color(0xFFDC2626)),
@@ -259,7 +324,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   Widget _rentList() {
     if (_payments.isEmpty) {
       return const Center(
-        child: Text('No rent records yet.\nAdd properties and log payments.',
+        child: Text('No rent records yet.\nAdd a property, or tap Add Payment.',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontFamily: 'Inter',
@@ -269,7 +334,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       itemCount: _payments.length,
       itemBuilder: (_, i) {
         final p = _payments[i];
@@ -278,9 +343,15 @@ class _PaymentsScreenState extends State<PaymentsScreen>
             : p.status == PaymentStatus.late
                 ? kAmber
                 : const Color(0xFFDC2626);
-        final statusLabel = p.status.name[0].toUpperCase() +
-            p.status.name.substring(1);
-        return Container(
+        final statusLabel = rentStatusLabel(p);
+        final unpaid = p.status != PaymentStatus.paid;
+        return GestureDetector(
+         onTap: unpaid
+             ? () async {
+                 if (await showMarkPaid(context, p) && mounted) _refresh();
+               }
+             : null,
+         child: Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -307,13 +378,22 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                           fontSize: 12,
                           color: Color(0xFF6B7280)),
                     ),
+                    if (unpaid) ...[
+                      const SizedBox(height: 4),
+                      const Text('Tap to record payment',
+                          style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: kPrimary)),
+                    ],
                   ],
                 ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('\$${p.amount.toStringAsFixed(0)}',
+                  Text(money(p.totalDue),
                       style: const TextStyle(
                           fontFamily: 'Inter',
                           fontWeight: FontWeight.w700,
@@ -336,6 +416,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
               ),
             ],
           ),
+         ),
         );
       },
     );
@@ -345,7 +426,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     if (_expenses.isEmpty) {
       return const Center(
         child: Text(
-            'No expenses yet.\nOpen a property to log expenses.',
+            'No expenses yet.\nTap Add Expense to log one.',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontFamily: 'Inter',
@@ -355,7 +436,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       itemCount: _expenses.length,
       itemBuilder: (_, i) {
         final e = _expenses[i];
@@ -389,7 +470,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                   ],
                 ),
               ),
-              Text('\$${e.amount.toStringAsFixed(2)}',
+              Text(money(e.amount, cents: true),
                   style: const TextStyle(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.w700,

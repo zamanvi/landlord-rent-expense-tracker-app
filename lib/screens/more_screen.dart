@@ -108,8 +108,8 @@ class _MoreScreenState extends State<MoreScreen> {
             context,
             icon: Icons.tune_rounded,
             iconColor: const Color(0xFF2563EB),
-            title: 'Automation & Security',
-            subtitle: 'Auto rent, late fees, app lock, weekly backup',
+            title: 'Automation',
+            subtitle: 'Auto rent, late fees, weekly backup',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AutomationScreen()),
             ),

@@ -6,6 +6,7 @@ import 'dart:io';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
+import '../utils/format.dart';
 import 'properties_screen.dart';
 import 'new_inspection_screen.dart';
 import 'inspection_run_screen.dart';
@@ -65,23 +66,8 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
 
   /// Tap a rent entry to record the money received (full or partial).
   Future<void> _markPaid(RentPayment p) async {
-    final result = await showDialog<_PaidResult>(
-      context: context,
-      builder: (ctx) => _MarkPaidDialog(payment: p),
-    );
-    if (result == null || result.amount <= 0) return;
-    final total = p.received + result.amount;
-    p.method = result.method;
-    p.paidDate = result.date;
-    if (total + 0.009 >= p.totalDue) {
-      p.status = PaymentStatus.paid;
-      p.amountPaid = null;
-    } else {
-      p.status = PaymentStatus.late;
-      p.amountPaid = total;
-    }
-    await StorageService.savePayment(p);
-    _refresh();
+    final saved = await showMarkPaid(context, p);
+    if (saved && mounted) _refresh();
   }
 
   Future<void> _addExpense() async {
@@ -151,6 +137,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
           labelColor: kPrimary,
           indicatorColor: kPrimary,
           unselectedLabelColor: Colors.grey.shade500,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
           labelStyle: const TextStyle(
               fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
@@ -233,15 +220,7 @@ class _RentTab extends StatelessWidget {
         : p.status == PaymentStatus.late
             ? kAmber
             : const Color(0xFFDC2626);
-    final statusLabel = p.status == PaymentStatus.paid
-        ? 'Paid'
-        : p.isPartial
-            ? 'Partial'
-            : p.status == PaymentStatus.late
-                ? 'Late'
-                : p.dueDate.isAfter(DateTime.now())
-                    ? 'Due'
-                    : 'Missed';
+    final statusLabel = rentStatusLabel(p);
     return Dismissible(
       key: Key(p.id),
       direction: DismissDirection.endToStart,
@@ -283,13 +262,24 @@ class _RentTab extends StatelessWidget {
                   Text(
                     'Due ${DateFormat('MMM d').format(p.dueDate)}'
                     '${p.received > 0 ? '  •  ${p.method}' : ''}'
-                    '${p.isPartial ? '  •  balance \$${p.balance.toStringAsFixed(0)}' : ''}'
-                    '${p.lateFee > 0 ? '  •  late fee \$${p.lateFee.toStringAsFixed(0)}' : ''}',
+                    '${p.isPartial ? '  •  balance ${money(p.balance)}' : ''}'
+                    '${p.lateFee > 0 ? '  •  late fee ${money(p.lateFee)}' : ''}',
                     style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
                         color: Color(0xFF6B7280)),
                   ),
+                  if (p.status != PaymentStatus.paid) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Tap to record payment',
+                      style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: kPrimary),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -297,7 +287,7 @@ class _RentTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '\$${p.totalDue.toStringAsFixed(0)}',
+                  money(p.totalDue),
                   style: const TextStyle(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.w700,
@@ -366,7 +356,7 @@ class _ExpensesTab extends StatelessWidget {
                           color: Color(0xFF6B7280))),
                   const Spacer(),
                   Text(
-                    '\$${total.toStringAsFixed(2)}',
+                    money(total, cents: true),
                     style: const TextStyle(
                         fontFamily: 'Inter',
                         fontWeight: FontWeight.w700,
@@ -453,7 +443,7 @@ class _ExpensesTab extends StatelessWidget {
               ),
             ),
             Text(
-              '\$${e.amount.toStringAsFixed(2)}',
+              money(e.amount, cents: true),
               style: const TextStyle(
                   fontFamily: 'Inter',
                   fontWeight: FontWeight.w700,
@@ -778,7 +768,7 @@ class _AddRentPaymentSheetState extends State<AddRentPaymentSheet> {
             segments: const [
               ButtonSegment(value: PaymentStatus.paid, label: Text('Paid')),
               ButtonSegment(value: PaymentStatus.late, label: Text('Late')),
-              ButtonSegment(value: PaymentStatus.missed, label: Text('Missed')),
+              ButtonSegment(value: PaymentStatus.missed, label: Text('Unpaid')),
             ],
             selected: {_status},
             onSelectionChanged: (s) => setState(() => _status = s.first),
@@ -1026,6 +1016,29 @@ class _PaidResult {
   const _PaidResult(this.amount, this.method, this.date);
 }
 
+/// Asks how much was received and saves it. Returns true when saved.
+/// Used by the property Rent tab, the Home list and the Payments tab, so the
+/// rule for paid or partial is in one place.
+Future<bool> showMarkPaid(BuildContext context, RentPayment p) async {
+  final result = await showDialog<_PaidResult>(
+    context: context,
+    builder: (ctx) => _MarkPaidDialog(payment: p),
+  );
+  if (result == null || result.amount <= 0) return false;
+  final total = p.received + result.amount;
+  p.method = result.method;
+  p.paidDate = result.date;
+  if (total + 0.009 >= p.totalDue) {
+    p.status = PaymentStatus.paid;
+    p.amountPaid = null;
+  } else {
+    p.status = PaymentStatus.late;
+    p.amountPaid = total;
+  }
+  await StorageService.savePayment(p);
+  return true;
+}
+
 /// Owns its own controller so it is disposed together with the dialog route.
 class _MarkPaidDialog extends StatefulWidget {
   final RentPayment payment;
@@ -1063,8 +1076,8 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
       title: Text(DateFormat('MMMM y').format(p.dueDate)),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Due \$${p.totalDue.toStringAsFixed(2)}'
-              '${p.received > 0 ? '  \u2022  received \$${p.received.toStringAsFixed(2)}' : ''}'),
+          Text('Due ${money(p.totalDue, cents: true)}'
+              '${p.received > 0 ? '  \u2022  received ${money(p.received, cents: true)}' : ''}'),
           const SizedBox(height: 8),
           TextField(
             controller: _amount,

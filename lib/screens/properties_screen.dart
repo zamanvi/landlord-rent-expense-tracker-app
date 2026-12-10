@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../main.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
+import '../utils/format.dart';
 import 'property_detail_screen.dart';
 import 'paywall_screen.dart';
 
@@ -169,7 +172,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with RouteAware {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '\$${p.monthlyRent.toStringAsFixed(0)}',
+                    money(p.monthlyRent),
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.w700,
@@ -321,7 +324,53 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       notes:    _notesCtrl.text.trim(),
     );
     await StorageService.saveProperty(p);
+    // A brand new property whose due day has already passed this month would
+    // show as Overdue at once. Ask what really happened, so the list is true.
+    if (widget.existing == null && p.monthlyRent > 0 && mounted) {
+      await _askThisMonth(p);
+    }
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _askThisMonth(Property p) async {
+    final now = DateTime.now();
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final dueDay = p.rentDueDayOfMonth.clamp(1, lastDay);
+    if (now.day <= dueDay) return; // not due yet, nothing to ask
+    final entry = StorageService.getPayments(propertyId: p.id)
+        .where((x) =>
+            x.dueDate.year == now.year && x.dueDate.month == now.month)
+        .firstOrNull;
+    if (entry == null) return;
+    final due = DateFormat('MMM d').format(entry.dueDate);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("This month's rent"),
+        content: Text('Rent for ${p.nickname} was due $due. '
+            'What is the status?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'skip'),
+              child: const Text('Start next month')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'unpaid'),
+              child: const Text('Not paid yet')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'paid'),
+              child: const Text('Already paid')),
+        ],
+      ),
+    );
+    if (choice == 'paid') {
+      entry.status = PaymentStatus.paid;
+      entry.amountPaid = null;
+      entry.paidDate = DateTime.now();
+      await StorageService.savePayment(entry);
+    } else if (choice == 'skip') {
+      await StorageService.deletePayment(entry.id);
+    }
+    // 'unpaid' or dialog dismissed: leave it as it is, an honest Overdue.
   }
 
   @override
@@ -339,27 +388,10 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
             _field('Property Nickname *', _nicknameCtrl,
                 hint: 'e.g. 123 Main St #2',
                 validator: (v) => (v?.isEmpty ?? true) ? 'Required' : null),
-            _field('Street Address', _addressCtrl, hint: '456 Oak Ave'),
-            Row(
-              children: [
-                Expanded(child: _field('City', _cityCtrl, hint: 'Chicago')),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 70,
-                  child: _field('State', _stateCtrl, hint: 'IL'),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 90,
-                  child: _field('ZIP', _zipCtrl, hint: '60601',
-                      keyboardType: TextInputType.number),
-                ),
-              ],
-            ),
-            _field('Monthly Rent (\$)', _rentCtrl,
+            _field('Monthly Rent', _rentCtrl,
                 hint: '1500',
+                prefix: '\$ ',
                 keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 4),
             // Due day selector
             Row(
               children: [
@@ -387,7 +419,28 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                         color: Color(0xFF374151))),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            _field('Street Address', _addressCtrl, hint: '456 Oak Ave'),
+            Row(
+              children: [
+                Expanded(
+                    flex: 5,
+                    child: _field('City', _cityCtrl, hint: 'Chicago')),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: _field('State', _stateCtrl,
+                      hint: 'IL',
+                      capitalization: TextCapitalization.characters),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: _field('ZIP', _zipCtrl,
+                      hint: '60601', keyboardType: TextInputType.number),
+                ),
+              ],
+            ),
             _field('Notes', _notesCtrl,
                 hint: 'Optional notes about this property', maxLines: 3),
             const SizedBox(height: 20),
@@ -414,6 +467,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     String? Function(String?)? validator,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
+    String? prefix,
+    TextCapitalization capitalization = TextCapitalization.none,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -421,9 +476,11 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         controller: ctrl,
         validator: validator,
         keyboardType: keyboardType,
+        textCapitalization: capitalization,
         maxLines: maxLines,
         style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
-        decoration: InputDecoration(labelText: label, hintText: hint),
+        decoration: InputDecoration(
+            labelText: label, hintText: hint, prefixText: prefix),
       ),
     );
   }
