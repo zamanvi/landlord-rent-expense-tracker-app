@@ -18,6 +18,13 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   List<Expense> _expenses = [];
   List<Property> _properties = [];
 
+  // Search and filters (free)
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  int? _year;            // null = all years
+  String? _propertyId;   // null = all properties
+  String _statusFilter = 'all'; // all | paid | unpaid
+
   @override
   void initState() {
     super.initState();
@@ -30,6 +37,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tab.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -47,11 +55,113 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   void _refresh() {
     if (!mounted) return;
     setState(() {
-      _payments   = StorageService.getPayments();
-      _expenses   = StorageService.getExpenses();
       _properties = StorageService.getProperties();
+      final q = _query.trim().toLowerCase();
+      bool matchesProp(String id) =>
+          (_propertyId == null || _propertyId == id) &&
+          (q.isEmpty || _propName(id).toLowerCase().contains(q));
+      _payments = StorageService.getPayments().where((p) {
+        if (_year != null && p.dueDate.year != _year) return false;
+        if (_statusFilter == 'paid' && p.balance > 0.009) return false;
+        if (_statusFilter == 'unpaid' && p.balance <= 0.009) return false;
+        return matchesProp(p.propertyId) ||
+            (q.isNotEmpty &&
+                _propertyId == null &&
+                p.notes.toLowerCase().contains(q));
+      }).toList();
+      _expenses = StorageService.getExpenses().where((e) {
+        if (_year != null && e.date.year != _year) return false;
+        return matchesProp(e.propertyId) ||
+            (q.isNotEmpty &&
+                _propertyId == null &&
+                e.notes.toLowerCase().contains(q));
+      }).toList();
     });
   }
+
+  List<int> _yearOptions() {
+    final years = <int>{DateTime.now().year};
+    for (final p in StorageService.getPayments()) {
+      years.add(p.dueDate.year);
+    }
+    for (final e in StorageService.getExpenses()) {
+      years.add(e.date.year);
+    }
+    return years.toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  Widget _filterBar() => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) {
+                _query = v;
+                _refresh();
+              },
+              decoration: const InputDecoration(
+                hintText: 'Search property or notes',
+                prefixIcon: Icon(Icons.search, size: 20),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  DropdownButton<int?>(
+                    value: _year,
+                    hint: const Text('Year'),
+                    underline: const SizedBox(),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                          value: null, child: Text('All years')),
+                      ..._yearOptions().map((y) => DropdownMenuItem<int?>(
+                          value: y, child: Text('$y'))),
+                    ],
+                    onChanged: (v) {
+                      _year = v;
+                      _refresh();
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<String?>(
+                    value: _propertyId,
+                    underline: const SizedBox(),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null, child: Text('All properties')),
+                      ..._properties.map((p) => DropdownMenuItem<String?>(
+                          value: p.id, child: Text(p.nickname))),
+                    ],
+                    onChanged: (v) {
+                      _propertyId = v;
+                      _refresh();
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<String>(
+                    value: _statusFilter,
+                    underline: const SizedBox(),
+                    items: const [
+                      DropdownMenuItem(value: 'all', child: Text('All status')),
+                      DropdownMenuItem(value: 'paid', child: Text('Paid')),
+                      DropdownMenuItem(value: 'unpaid', child: Text('Unpaid')),
+                    ],
+                    onChanged: (v) {
+                      _statusFilter = v ?? 'all';
+                      _refresh();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   String _propName(String propertyId) => _properties
       .where((p) => p.id == propertyId)
@@ -102,6 +212,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
               ],
             ),
           ),
+          _filterBar(),
           Expanded(
             child: TabBarView(
               controller: _tab,

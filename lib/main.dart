@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'services/backup_service.dart';
+import 'screens/app_lock.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/storage_service.dart';
 import 'services/notification_service.dart';
 import 'services/purchase_service.dart';
@@ -26,7 +30,24 @@ void main() async {
   await PurchaseService.initialize();
   await ThemeService().load();
   await WidgetService.initialize();
-  runApp(const LandlordApp());
+
+  // Monthly rent entries and late fees are ready before the first screen.
+  try {
+    await StorageService.generateMonthlyRent();
+    await StorageService.applyLateFees();
+  } catch (e) {
+    debugPrint('Rent automation failed: $e');
+  }
+
+  // Show onboarding only to brand-new users (no properties, never finished).
+  var showOnboarding = false;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final done = prefs.getBool(kOnboardingKey) ?? false;
+    showOnboarding = !done && StorageService.propertyCount == 0;
+  } catch (_) {}
+
+  runApp(LandlordApp(showOnboarding: showOnboarding));
   _setUpReminders();
 }
 
@@ -42,14 +63,34 @@ Future<void> _setUpReminders() async {
       await NotificationService.requestPermission();
     }
     await NotificationService.scheduleAllReminders();
+    await NotificationService.scheduleAllLeaseReminders();
     await NotificationService.checkAndAlertOverdue();
+    await _autoBackupIfDue();
   } catch (e) {
     debugPrint('Reminder setup failed: $e');
   }
 }
 
+/// Pro: weekly Google Drive backup when the user turned it on.
+Future<void> _autoBackupIfDue() async {
+  final s = StorageService.getAppSettings();
+  if (!s.autoBackup) return;
+  final last = s.lastBackupDate;
+  final age = last == null ? null : DateTime.now().difference(last);
+  if (age != null && age < const Duration(days: 7)) return;
+  if (await BackupService.isSignedIn) {
+    final r = await BackupService.backup();
+    if (r.success) return;
+  }
+  // Could not back up: remind the user once the backup is clearly old.
+  if (age != null && age > const Duration(days: 14)) {
+    await NotificationService.showBackupReminder();
+  }
+}
+
 class LandlordApp extends StatefulWidget {
-  const LandlordApp({super.key});
+  final bool showOnboarding;
+  const LandlordApp({super.key, this.showOnboarding = false});
 
   @override
   State<LandlordApp> createState() => _LandlordAppState();
@@ -160,8 +201,31 @@ class _LandlordAppState extends State<LandlordApp> {
           ),
         ),
       ),
-      home: const MainShell(),
+      builder: (context, child) =>
+          AppLockGate(child: child ?? const SizedBox.shrink()),
+      home: _Root(showOnboarding: widget.showOnboarding),
     );
+  }
+}
+
+/// Shows onboarding once, then the main app.
+class _Root extends StatefulWidget {
+  final bool showOnboarding;
+  const _Root({required this.showOnboarding});
+
+  @override
+  State<_Root> createState() => _RootState();
+}
+
+class _RootState extends State<_Root> {
+  late bool _onboarding = widget.showOnboarding;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_onboarding) {
+      return OnboardingScreen(onDone: () => setState(() => _onboarding = false));
+    }
+    return const MainShell();
   }
 }
 

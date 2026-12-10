@@ -202,7 +202,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       ('Full payment history — no limits', Icons.history),
       ('IRS Schedule E PDF export', Icons.picture_as_pdf_outlined),
       ('Push notifications for overdue rent', Icons.notifications_outlined),
-      ('Google Drive backup & restore', Icons.cloud_outlined),
+      ('Google Drive backup, weekly automatic', Icons.cloud_outlined),
+      ('Security deposit ledger', Icons.account_balance_wallet_outlined),
+      ('Late fee rules and lease renewal reminders', Icons.event_repeat_outlined),
+      ('CSV export for your accountant', Icons.table_view_outlined),
       ('Expense receipt photo storage', Icons.receipt_long_outlined),
       ('Company branding on all PDFs', Icons.branding_watermark_outlined),
     ];

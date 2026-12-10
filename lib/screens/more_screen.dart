@@ -9,6 +9,9 @@ import 'settings_screen.dart';
 import 'home_screen.dart';
 import 'templates_screen.dart';
 import 'branding_settings_screen.dart';
+import 'automation_screen.dart';
+import 'rent_roll_screen.dart';
+import 'csv_export_sheet.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -75,6 +78,41 @@ class _MoreScreenState extends State<MoreScreen> {
                 );
               }
             },
+          ),
+
+          _menuItem(
+            context,
+            icon: Icons.table_chart_outlined,
+            iconColor: const Color(0xFF0F766E),
+            title: 'Rent Roll',
+            subtitle: 'Rent due versus collected, month by month',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RentRollScreen()),
+            ),
+          ),
+          _menuItem(
+            context,
+            icon: Icons.download_outlined,
+            iconColor: const Color(0xFF0F766E),
+            title: 'Export CSV (Pro)',
+            subtitle: 'Payments and expenses for your accountant',
+            onTap: () {
+              if (!StorageService.isPro) {
+                _openPaywall();
+              } else {
+                showCsvExportSheet(context);
+              }
+            },
+          ),
+          _menuItem(
+            context,
+            icon: Icons.tune_rounded,
+            iconColor: const Color(0xFF2563EB),
+            title: 'Automation & Security',
+            subtitle: 'Auto rent, late fees, app lock, weekly backup',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AutomationScreen()),
+            ),
           ),
 
           const SizedBox(height: 8),
