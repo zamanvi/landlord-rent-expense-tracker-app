@@ -259,7 +259,10 @@ class BackupService {
     final inspections = StorageService.getAllInspections()
         .map((i) => i.toJson())
         .toList();
-    final settings = StorageService.getAppSettings().toJson();
+    // Never put the PIN hash or lock state into a backup file.
+    final settings = StorageService.getAppSettings().toJson()
+      ..remove('pinHash')
+      ..remove('appLockEnabled');
 
     return {
       'version': '2.0',

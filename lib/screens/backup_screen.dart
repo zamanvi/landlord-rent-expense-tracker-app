@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 import '../services/backup_service.dart';
 import '../services/storage_service.dart';
+import 'package:share_plus/share_plus.dart';
 import 'paywall_screen.dart';
 
 class BackupScreen extends StatefulWidget {
@@ -376,6 +377,9 @@ class _BackupScreenState extends State<BackupScreen> {
     setState(() => _loading = true);
     try {
       final file = await BackupService.exportLocalBackup();
+      // The file lives in the app's private folder, so hand it to the share
+      // sheet (Drive, email, Files) or the user could never reach it.
+      await Share.shareXFiles([XFile(file.path)], text: 'Landlord backup');
       setState(() {
         _loading = false;
         _statusOk = true;

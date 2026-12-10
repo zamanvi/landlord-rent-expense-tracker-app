@@ -17,6 +17,26 @@ class PdfService {
   static const _red = PdfColor.fromInt(0xFFEF4444);
   static const _black = PdfColor.fromInt(0xFF111827);
 
+  // Inter is downloaded the first time and cached. Without internet the PDF
+  // falls back to the built-in Helvetica so reports still work offline.
+  static Future<pw.Font> _regularFont() async {
+    try {
+      return await PdfGoogleFonts.interRegular()
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {
+      return pw.Font.helvetica();
+    }
+  }
+
+  static Future<pw.Font> _boldFont() async {
+    try {
+      return await PdfGoogleFonts.interBold()
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {
+      return pw.Font.helveticaBold();
+    }
+  }
+
   static final _usd = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
   static final _dateFmt = DateFormat('MMM d, yyyy');
 
@@ -28,8 +48,8 @@ class PdfService {
     String? propertyId,  // null = all properties
   }) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.interRegular();
-    final fontBold = await PdfGoogleFonts.interBold();
+    final font = await _regularFont();
+    final fontBold = await _boldFont();
 
     final properties = propertyId != null
         ? StorageService.getProperties().where((p) => p.id == propertyId).toList()
@@ -109,8 +129,8 @@ class PdfService {
     required Property property,
   }) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.interRegular();
-    final fontBold = await PdfGoogleFonts.interBold();
+    final font = await _regularFont();
+    final fontBold = await _boldFont();
     final branding = StorageService.getBranding();
 
     pdf.addPage(pw.Page(
@@ -447,8 +467,8 @@ class PdfService {
   static Future<File> generateReport(
       Inspection inspection, BrandingSettings branding) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.interRegular();
-    final fontBold = await PdfGoogleFonts.interBold();
+    final font = await _regularFont();
+    final fontBold = await _boldFont();
 
     final passCount = inspection.items.where((i) => i.status == ItemStatus.pass).length;
     final failCount = inspection.items.where((i) => i.status == ItemStatus.fail).length;

@@ -92,10 +92,35 @@ class StorageService {
       .map((e) => Property.fromJson(Map<String, dynamic>.from(e)))
       .toList();
 
-  static Future<void> saveProperty(Property p) =>
-      _properties.put(p.id, p.toJson());
+  static Future<void> saveProperty(Property p) async {
+    await _properties.put(p.id, p.toJson());
+    // A new or edited property gets this month's rent entry right away.
+    await generateMonthlyRent();
+  }
 
-  static Future<void> deleteProperty(String id) => _properties.delete(id);
+  /// Deletes a property and everything that belongs to it.
+  static Future<void> deleteProperty(String id) async {
+    for (final p in getPayments(propertyId: id)) {
+      await _payments.delete(p.id);
+    }
+    for (final e in getExpenses(propertyId: id)) {
+      await _expenses.delete(e.id);
+    }
+    for (final t in getTenants(propertyId: id)) {
+      await _tenants.delete(t.id);
+    }
+    for (final l in getLeases(propertyId: id)) {
+      await _leases.delete(l.id);
+    }
+    for (final d in getDeposits(propertyId: id)) {
+      await _deposits.delete(d.id);
+    }
+    for (final i in getInspections().where((i) => i.propertyId == id)) {
+      await _inspections.delete(i.id);
+    }
+    await _properties.delete(id);
+    WidgetService.updateWidget();
+  }
 
   static int get propertyCount => _properties.length;
 

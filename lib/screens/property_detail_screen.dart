@@ -63,6 +63,80 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
     if (result == true) _refresh();
   }
 
+  /// Tap a rent entry to record the money received (full or partial).
+  Future<void> _markPaid(RentPayment p) async {
+    final amount = TextEditingController(
+        text: (p.balance > 0 ? p.balance : p.totalDue).toStringAsFixed(2));
+    String method = p.method;
+    DateTime date = p.paidDate ?? DateTime.now();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(DateFormat('MMMM y').format(p.dueDate)),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Due \$${p.totalDue.toStringAsFixed(2)}'
+                  '${p.received > 0 ? '  •  received \$${p.received.toStringAsFixed(2)}' : ''}'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: amount,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration:
+                    const InputDecoration(labelText: 'Amount received now (\$)'),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: method,
+                decoration: const InputDecoration(labelText: 'Method'),
+                items: kPaymentMethods
+                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                    .toList(),
+                onChanged: (v) => setD(() => method = v ?? 'Cash'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  final d = await showDatePicker(
+                      context: ctx,
+                      initialDate: date,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035));
+                  if (d != null) setD(() => date = d);
+                },
+                child: Text('Paid on ${DateFormat('MMM d, y').format(date)}'),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    final now = double.tryParse(amount.text.trim()) ?? 0;
+    amount.dispose();
+    if (ok != true || now <= 0) return;
+    final total = p.received + now;
+    p.method = method;
+    p.paidDate = date;
+    if (total + 0.009 >= p.totalDue) {
+      p.status = PaymentStatus.paid;
+      p.amountPaid = null;
+    } else {
+      p.status = PaymentStatus.late;
+      p.amountPaid = total;
+    }
+    await StorageService.savePayment(p);
+    _refresh();
+  }
+
   Future<void> _addExpense() async {
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -80,6 +154,37 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
       appBar: AppBar(
         title: Text(_property.nickname),
         actions: [
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v != 'delete') return;
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Delete property?'),
+                  content: Text(
+                      'This deletes ${_property.nickname} with its rent, '
+                      'expenses, tenant, lease, deposit and inspections. '
+                      'This cannot be undone.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFDC2626)),
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete')),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+              await StorageService.deleteProperty(_property.id);
+              if (mounted) Navigator.of(context).pop();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'delete', child: Text('Delete property')),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
@@ -113,6 +218,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
           _RentTab(
               payments: _payments,
               onAdd: _addRentPayment,
+              onTap: _markPaid,
               onDelete: (id) async {
                 await StorageService.deletePayment(id);
                 _refresh();
@@ -143,9 +249,13 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen>
 class _RentTab extends StatelessWidget {
   final List<RentPayment> payments;
   final VoidCallback onAdd;
+  final void Function(RentPayment p) onTap;
   final void Function(String id) onDelete;
   const _RentTab(
-      {required this.payments, required this.onAdd, required this.onDelete});
+      {required this.payments,
+      required this.onAdd,
+      required this.onTap,
+      required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +307,9 @@ class _RentTab extends StatelessWidget {
       ),
       confirmDismiss: (_) async => true,
       onDismissed: (_) => onDelete(p.id),
-      child: Container(
+      child: GestureDetector(
+       onTap: () => onTap(p),
+       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -263,6 +375,7 @@ class _RentTab extends StatelessWidget {
             ),
           ],
         ),
+       ),
       ),
     );
   }
