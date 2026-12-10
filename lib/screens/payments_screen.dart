@@ -26,6 +26,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   int? _year;            // null = all years
   String? _propertyId;   // null = all properties
   String _statusFilter = 'all'; // all | paid | unpaid
+  bool _showFilters = false;
 
   @override
   void initState() {
@@ -99,18 +100,46 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Column(
           children: [
-            TextField(
-              controller: _searchCtrl,
-              onChanged: (v) {
-                _query = v;
-                _refresh();
-              },
-              decoration: const InputDecoration(
-                hintText: 'Search property or notes',
-                prefixIcon: Icon(Icons.search, size: 20),
-                isDense: true,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) {
+                      _query = v;
+                      _refresh();
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'Search property or notes',
+                      prefixIcon: Icon(Icons.search, size: 20),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Filters',
+                  onPressed: () =>
+                      setState(() => _showFilters = !_showFilters),
+                  icon: Icon(
+                    (_year != null ||
+                            _propertyId != null ||
+                            _statusFilter != 'all')
+                        ? Icons.filter_alt
+                        : Icons.filter_alt_outlined,
+                    color: (_year != null ||
+                            _propertyId != null ||
+                            _statusFilter != 'all')
+                        ? kPrimary
+                        : Colors.grey.shade600,
+                  ),
+                ),
+              ],
             ),
+            if (_showFilters ||
+                _year != null ||
+                _propertyId != null ||
+                _statusFilter != 'all') ...[
             const SizedBox(height: 6),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -163,6 +192,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                 ],
               ),
             ),
+          ],
           ],
         ),
       );
