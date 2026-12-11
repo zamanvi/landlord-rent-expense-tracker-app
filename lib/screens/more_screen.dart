@@ -22,9 +22,9 @@ class MoreScreen extends StatefulWidget {
 
 class _MoreScreenState extends State<MoreScreen> {
   static const _privacyUrl =
-      'https://zamanvi.github.io/move-in-move-out-inspection/privacy-policy.html';
+      'https://zamanvi.github.io/landlord-rent-expense-tracker/privacy-policy.html';
   static const _termsUrl =
-      'https://zamanvi.github.io/move-in-move-out-inspection/terms.html';
+      'https://zamanvi.github.io/landlord-rent-expense-tracker/terms.html';
   static const _manageSubscriptionUrl =
       'https://play.google.com/store/account/subscriptions';
   static const _supportEmail = 'norozzaman996@gmail.com';
