@@ -379,7 +379,7 @@ class _BackupScreenState extends State<BackupScreen> {
       final file = await BackupService.exportLocalBackup();
       // The file lives in the app's private folder, so hand it to the share
       // sheet (Drive, email, Files) or the user could never reach it.
-      await Share.shareXFiles([XFile(file.path)], text: 'Landlord backup');
+      await Share.shareXFiles([XFile(file.path)], text: 'Landlord Rent Expense Tracker backup');
       setState(() {
         _loading = false;
         _statusOk = true;

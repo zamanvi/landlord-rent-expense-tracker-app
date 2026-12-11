@@ -237,7 +237,7 @@ class PdfService {
         children: [
           pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text(
-              company.isNotEmpty ? company : 'Landlord Report',
+              company.isNotEmpty ? company : 'Landlord Rent Expense Tracker Report',
               style: pw.TextStyle(font: bold, fontSize: 14, color: _teal),
             ),
             pw.Text(

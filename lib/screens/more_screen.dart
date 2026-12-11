@@ -216,7 +216,7 @@ class _MoreScreenState extends State<MoreScreen> {
             onTap: () => _openUrl(Uri(
               scheme: 'mailto',
               path: _supportEmail,
-              queryParameters: {'subject': 'Landlord app support'},
+              queryParameters: {'subject': 'Landlord Rent Expense Tracker support'},
             )),
           ),
           _menuItem(

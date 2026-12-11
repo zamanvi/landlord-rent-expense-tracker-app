@@ -1,4 +1,4 @@
-# Move In Move Out Inspection
+# Landlord Rent Expense Tracker
 
 Flutter app: create move-in, move-out, HVAC & property inspection PDF reports on-site, fully offline, no web portal or account required.
 
@@ -28,7 +28,7 @@ Flutter app: create move-in, move-out, HVAC & property inspection PDF reports on
 ## Store listing copy
 
 ### Title (27 chars)
-Move In Move Out Inspection
+Landlord Rent Expense Tracker
 
 Chosen over the more generic "Inspection Report Generator" because it targets a lower-competition, long-tail keyword for faster initial ranking. The app itself still covers HVAC, roof, and electrical checklists too.
 
