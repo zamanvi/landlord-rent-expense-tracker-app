@@ -71,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _tile(
               icon: Icons.info_outline,
               title: 'App Version',
-              sub: '3.0.0',
+              sub: '4.1.0',
             ),
             _divider(),
             _tile(

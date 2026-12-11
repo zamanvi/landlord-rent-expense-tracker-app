@@ -18,7 +18,7 @@ jobs:
       - name: Generate native Android project
         run: |
           flutter create --platforms=android --org com.zamanvi --project-name move_in_move_out_inspection .
-          sed -i 's/android:label="[^"]*"/android:label="Move In Move Out Inspection"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Landlord Rent Expense Tracker"/' android/app/src/main/AndroidManifest.xml
           # Permissions the generated manifest does not include: INTERNET (Drive backup,
           # Play Billing in release builds) and POST_NOTIFICATIONS (Android 13+ reminders).
           MANIFEST=android/app/src/main/AndroidManifest.xml

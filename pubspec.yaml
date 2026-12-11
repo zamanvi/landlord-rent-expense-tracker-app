@@ -1,7 +1,7 @@
 name: move_in_move_out_inspection
 description: Landlord app — rent tracking, expenses, inspections & PDF reports. Offline-first.
 publish_to: 'none'
-version: 4.1.0+5
+version: 4.1.0+6
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

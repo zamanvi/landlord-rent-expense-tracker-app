@@ -188,7 +188,7 @@ class _MoreScreenState extends State<MoreScreen> {
             icon: Icons.info_outline_rounded,
             iconColor: Colors.grey.shade600,
             title: 'App Version',
-            subtitle: 'v4.1.0 — Landlord: Rent & Expense Log',
+            subtitle: 'v4.1.0 — Landlord Rent Expense Tracker',
             onTap: null,
           ),
           _menuItem(

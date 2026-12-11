@@ -123,7 +123,7 @@ class _LandlordAppState extends State<LandlordApp> {
     );
 
     return MaterialApp(
-      title: 'Landlord: Rent & Expense Log',
+      title: 'Landlord Rent Expense Tracker',
       debugShowCheckedModeBanner: false,
       navigatorObservers: [routeObserver],
       themeMode: _themeService.mode,
